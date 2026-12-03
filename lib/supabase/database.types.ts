@@ -1248,6 +1248,7 @@ export type Database = {
         | "rood"
       wedstrijd_slot: "thuis" | "uit"
       wedstrijd_status:
+        | "concept"
         | "gepland"
         | "bezig"
         | "bevestigd"
@@ -1396,6 +1397,7 @@ export const Constants = {
       ],
       wedstrijd_slot: ["thuis", "uit"],
       wedstrijd_status: [
+        "concept",
         "gepland",
         "bezig",
         "bevestigd",

@@ -111,5 +111,10 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
 - [ ] `npm run types` hangt na het herstel aan Supabase-kant (CLI 3.2 én 3.5) → later opnieuw;
   de types missen tot dan alleen `concept` in `wedstrijd_status`.
   (`npm run types` schrijft nu via een .tmp-bestand, zodat een mislukte run het typesbestand niet leegt.)
+- [x] Logica + databaselaag: `lib/sjabloon.ts` (4 sjablonen → structuur), `lib/doorstroming.ts`,
+  `lib/wedstrijdcsv.ts` (import + waarschuwingen), `lib/stand.ts` (stand uit de database),
+  `lib/programma.ts` (maakToernooi, genereerProgramma, zetBoom, voerDoorstromingUit).
+  `tests/toernooi.test.ts` + `tests/programma-db.test.ts`: **WAC end-to-end via een echte handmatige
+  fase in de database = v_bekerstand, doorstroming 1–16/17–32 naar twee bekers** groen.
 - [ ] UI: programma genereren/schuiven/publiceren, handmatige fase + CSV, standen, toernooisjablonen,
   bewerkbare boom, doorstroming bevestigen

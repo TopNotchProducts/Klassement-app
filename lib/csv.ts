@@ -14,7 +14,7 @@ export interface CsvFout {
 }
 
 /** Splitst één regel op het scheidingsteken, met ondersteuning voor "aanhalingstekens". */
-function splits(regel: string, teken: string): string[] {
+export function splits(regel: string, teken: string): string[] {
   const velden: string[] = [];
   let huidig = "";
   let inQuotes = false;
@@ -36,7 +36,7 @@ function splits(regel: string, teken: string): string[] {
   return velden.map((v) => v.trim());
 }
 
-function kiesScheidingsteken(eersteRegel: string): string {
+export function kiesScheidingsteken(eersteRegel: string): string {
   const tellingen = [";", "\t", ","].map((t) => [t, eersteRegel.split(t).length] as const);
   return tellingen.sort((a, b) => b[1] - a[1])[0][0];
 }

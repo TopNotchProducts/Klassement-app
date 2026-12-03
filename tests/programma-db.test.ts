@@ -1,0 +1,195 @@
+// Programma en toernooien in de database, als beheerder (RLS):
+// - WAC-regressie end-to-end: handmatige fase → ranglijst = v_bekerstand → doorstroming naar twee bekers
+// - round-robin genereren als concept en publiceren
+// - knockoutboom met byes, opnieuw maken
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { genereerProgramma, maakToernooi, voerDoorstromingUit, zetBoom } from "@/lib/programma";
+import { bouwStructuur } from "@/lib/sjabloon";
+import { laadStand } from "@/lib/stand";
+import type { Database } from "@/lib/supabase/database.types";
+import { heeftDatabase, maakGebruiker, maakLid, maakOrganisatie, ruimOp, serviceClient, voegToe, type TestGebruiker } from "./helpers/supabase";
+
+type Rij = { id: string } & Record<string, unknown>;
+
+function leesCsv(bestand: string) {
+  const [kop, ...regels] = readFileSync(join(__dirname, "fixtures", bestand), "utf8").trim().split(/\r?\n/);
+  const k = kop.split(",");
+  return regels.map((r) => Object.fromEntries(r.split(",").map((v, i) => [k[i], v])));
+}
+
+describe.skipIf(!heeftDatabase)("programma en toernooien (database)", () => {
+  let org: string;
+  let beheerder: TestGebruiker;
+  let db: SupabaseClient<Database>;
+  let seizoen: Rij;
+
+  beforeAll(async () => {
+    org = (await maakOrganisatie("prog")).id;
+    beheerder = await maakGebruiker("prog-beheerder");
+    await maakLid(org, beheerder.id, "beheerder");
+    db = beheerder.client as unknown as SupabaseClient<Database>;
+    seizoen = await voegToe<Rij>("seizoen", { organisatie_id: org, naam: "2026-27", status: "actief" });
+  }, 120_000);
+
+  afterAll(async () => {
+    await ruimOp([org].filter(Boolean), [beheerder].filter(Boolean).map((g) => g.id));
+  }, 60_000);
+
+  async function toernooi(naam: string, sjabloon: Parameters<typeof bouwStructuur>[0]) {
+    const onderdeel = await voegToe<Rij>("onderdeel", { organisatie_id: org, seizoen_id: seizoen.id, naam, vorm: "toernooi" });
+    const { structuur, fout } = bouwStructuur(sjabloon);
+    expect(fout).toBeUndefined();
+    expect(await maakToernooi(db, org, onderdeel.id, structuur!)).toEqual({ ok: "De opzet is aangemaakt." });
+    const { data } = await db
+      .from("fase")
+      .select("id, type, volgorde, poule (id, naam, volgorde), bracket (id, naam)")
+      .eq("onderdeel_id", onderdeel.id)
+      .order("volgorde");
+    return { onderdeel, fasen: data! };
+  }
+
+  it("WAC end-to-end: handmatige fase → ranglijst = v_bekerstand → Grote en Kleine beker", async () => {
+    const wedstrijden = leesCsv("wac-beker-2026-27.csv");
+    const verwacht = leesCsv("wac-bekerstand-2026-27.csv");
+    const { fasen } = await toernooi("Beker", {
+      sjabloon: "handmatig_knockouts",
+      poules: 0,
+      knockouts: [
+        { naam: "Grote beker", van: 1, tot: 16 },
+        { naam: "Kleine beker", van: 17, tot: 32 },
+      ],
+    });
+    const [groep, ko] = fasen;
+    expect([groep.type, ko.type]).toEqual(["handmatig", "knockout"]);
+
+    // WAC-configuratie: alleen data (regelset), geen code.
+    const { error: regelFout } = await db
+      .from("fase")
+      .update({ regelset: { rangschikking: "gemiddelde", tiebreakers: ["meeste_gespeeld", "doelsaldo", "doelpunten_voor", "loting"] } })
+      .eq("id", groep.id);
+    expect(regelFout).toBeNull();
+
+    const namen = [...new Set(wedstrijden.flatMap((w) => [w.thuis, w.uit]))];
+    const { data: teams } = await db
+      .from("team")
+      .insert(namen.map((naam) => ({ organisatie_id: org, naam })))
+      .select("id, naam");
+    const id = new Map(teams!.map((t) => [t.naam, t.id]));
+    await db.from("inschrijving").insert(teams!.map((t) => ({ organisatie_id: org, poule_id: groep.poule[0].id, team_id: t.id })));
+
+    const { data: rijen, error } = await db
+      .from("wedstrijd")
+      .insert(
+        wedstrijden.map((w) => ({
+          organisatie_id: org,
+          fase_id: groep.id,
+          poule_id: groep.poule[0].id,
+          thuis_team_id: id.get(w.thuis)!,
+          uit_team_id: id.get(w.uit)!,
+          status: "gepland" as const,
+        })),
+      )
+      .select("id, thuis_team_id, uit_team_id");
+    expect(error).toBeNull();
+    // De score komt uit events: eigen doelpunten (geen speler nodig), team = wie het doelpunt krijgt.
+    const events = rijen!.flatMap((r, i) => [
+      ...Array.from({ length: Number(wedstrijden[i].score_thuis) }, () => r.thuis_team_id!),
+      ...Array.from({ length: Number(wedstrijden[i].score_uit) }, () => r.uit_team_id!),
+    ].map((team_id) => ({ organisatie_id: org, wedstrijd_id: r.id, type: "eigen_doelpunt" as const, team_id })));
+    expect((await db.from("wedstrijd_event").insert(events)).error).toBeNull();
+    expect((await db.from("wedstrijd").update({ status: "bevestigd" }).eq("fase_id", groep.id)).error).toBeNull();
+
+    const stand = await laadStand(db, groep.id);
+    expect(stand!.open).toBe(0);
+    expect(stand!.groepen).toHaveLength(1);
+    expect(
+      stand!.groepen[0].regels.map((r) => ({
+        positie: String(r.positie),
+        team_naam: r.naam,
+        gespeeld: String(r.gespeeld),
+        punten: String(r.punten),
+        doelsaldo: String(r.saldo),
+        doelpunten_voor: String(r.voor),
+      })),
+    ).toEqual(verwacht);
+
+    // Doorstroming: 1–16 Grote beker, 17–32 Kleine beker, 33–35 vallen af.
+    const res = await voerDoorstromingUit(db, org, groep.id, { ookMetOpenWedstrijden: false });
+    expect(res).toEqual({ ok: "Grote beker: 15 wedstrijden aangemaakt als concept. Kleine beker: 15 wedstrijden aangemaakt als concept." });
+    const { data: ko1 } = await db
+      .from("wedstrijd")
+      .select("bracket_id, ronde, slot, thuis_team_id, uit_team_id, status")
+      .eq("fase_id", ko.id)
+      .eq("ronde", 1)
+      .eq("slot", 1);
+    const grote = ko.bracket.find((b) => b.naam === "Grote beker")!.id;
+    const kleine = ko.bracket.find((b) => b.naam === "Kleine beker")!.id;
+    const naamVan = (team: string | null) => teams!.find((t) => t.id === team)?.naam;
+    const eersteVan = (b: string) => ko1!.find((w) => w.bracket_id === b)!;
+    expect([naamVan(eersteVan(grote).thuis_team_id), naamVan(eersteVan(grote).uit_team_id)]).toEqual([verwacht[0].team_naam, verwacht[15].team_naam]);
+    expect([naamVan(eersteVan(kleine).thuis_team_id), naamVan(eersteVan(kleine).uit_team_id)]).toEqual([verwacht[16].team_naam, verwacht[31].team_naam]);
+    expect(eersteVan(grote).status).toBe("concept");
+
+    // Nog een keer doorstromen vervangt de (ongespeelde) boom, zonder dubbele wedstrijden.
+    await voerDoorstromingUit(db, org, groep.id, { ookMetOpenWedstrijden: false });
+    const { count } = await db.from("wedstrijd").select("id", { count: "exact", head: true }).eq("fase_id", ko.id);
+    expect(count).toBe(30);
+  }, 120_000);
+
+  it("round-robin: concept over de speelmomenten, dan publiceren", async () => {
+    const locatie = await voegToe<Rij>("locatie", { organisatie_id: org, naam: "Hal" });
+    const veld = await voegToe<Rij>("veld", { organisatie_id: org, locatie_id: locatie.id, naam: "Veld 1", volgorde: 1 });
+    // Vrijdag, twee starttijden op één veld: 2 wedstrijden per avond.
+    await voegToe("speelmoment", { organisatie_id: org, seizoen_id: seizoen.id, weekdag: 5, starttijden: ["19:00", "20:00"], velden: [veld.id] });
+    const { fasen } = await toernooi("Zomercup", { sjabloon: "poules_knockout", poules: 2, knockouts: [{ naam: "Finaleronde", van: 1, tot: 2 }] });
+    const poule = fasen[0];
+    const { data: teams } = await db
+      .from("team")
+      .insert(["P1", "P2", "P3", "P4", "Q1", "Q2", "Q3"].map((naam) => ({ organisatie_id: org, naam })))
+      .select("id, naam");
+    const [pa, pb] = [...poule.poule].sort((a, b) => a.volgorde - b.volgorde);
+    await db.from("inschrijving").insert(
+      teams!.map((t) => ({ organisatie_id: org, team_id: t.id, poule_id: t.naam.startsWith("P") ? pa.id : pb.id })),
+    );
+
+    const res = await genereerProgramma(db, org, poule.id, { van: "2027-01-01", tot: "2027-03-31" });
+    expect(res).toMatchObject({ ok: "9 wedstrijden aangemaakt als concept.", nietGepland: 0 });
+    const { data: concept } = await db.from("wedstrijd").select("datum, starttijd, thuis_team_id, uit_team_id, status").eq("fase_id", poule.id);
+    expect(concept!.every((w) => w.status === "concept" && w.datum)).toBe(true);
+    // Geen team twee keer op één avond, geen dubbel slot.
+    const perAvond = new Map<string, string[]>();
+    for (const w of concept!) perAvond.set(w.datum!, [...(perAvond.get(w.datum!) ?? []), w.thuis_team_id!, w.uit_team_id!]);
+    for (const teamsOpAvond of perAvond.values()) expect(new Set(teamsOpAvond).size).toBe(teamsOpAvond.length);
+    expect(new Set(concept!.map((w) => `${w.datum} ${w.starttijd}`)).size).toBe(9);
+
+    // Opnieuw genereren vervangt het concept.
+    await genereerProgramma(db, org, poule.id, { van: "2027-01-01", tot: "2027-03-31" });
+    const { count } = await db.from("wedstrijd").select("id", { count: "exact", head: true }).eq("fase_id", poule.id);
+    expect(count).toBe(9);
+
+    // Publiceren; daarna weigert opnieuw genereren.
+    expect((await db.from("wedstrijd").update({ status: "gepland" }).eq("fase_id", poule.id).eq("status", "concept")).error).toBeNull();
+    expect(await genereerProgramma(db, org, poule.id, { van: "2027-01-01", tot: "2027-03-31" })).toMatchObject({ fout: expect.stringMatching(/al gepubliceerd/) });
+  }, 120_000);
+
+  it("knockout met byes en opnieuw maken; na een gespeelde wedstrijd niet meer", async () => {
+    const { fasen } = await toernooi("Supercup", { sjabloon: "knockout", poules: 0, knockouts: [{ naam: "Supercup", van: 1, tot: 1 }] });
+    const bracket = fasen[0].bracket[0].id;
+    const { data: teams } = await db
+      .from("team")
+      .insert(["S1", "S2", "S3", "S4", "S5"].map((naam) => ({ organisatie_id: org, naam })))
+      .select("id");
+    const ids = teams!.map((t) => t.id);
+
+    // 5 teams → boom van 8: 3 byes, dus 1 eerste-rondewedstrijd + 2 halve finales + finale.
+    expect(await zetBoom(db, org, bracket, ids)).toEqual({ ok: "Supercup: 4 wedstrijden aangemaakt als concept." });
+    expect(await zetBoom(db, org, bracket, ids.slice(0, 4))).toEqual({ ok: "Supercup: 3 wedstrijden aangemaakt als concept." });
+
+    const { data: hf } = await db.from("wedstrijd").select("id").eq("bracket_id", bracket).eq("ronde", 1).limit(1).single();
+    await serviceClient().from("wedstrijd").update({ status: "bezig" }).eq("id", hf!.id);
+    expect(await zetBoom(db, org, bracket, ids)).toMatchObject({ fout: expect.stringMatching(/al gespeeld/) });
+  }, 120_000);
+});
