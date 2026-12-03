@@ -22,12 +22,6 @@ export default async function Platform({ searchParams }: PageProps<"/platform">)
       <PaginaKop titel="Platformbeheer" uitleg="Organisaties aanmaken en de eerste beheerder toevoegen." />
       <Melding zoek={zoek} />
       <div className="flex flex-col gap-4">
-        <Toevoegen label="Organisatie toevoegen" open={(organisaties ?? []).length === 0}>
-          <form action={maakOrganisatie} className="flex flex-col gap-4">
-            <SlugVelden />
-            <Knop className="sm:self-start">Organisatie aanmaken</Knop>
-          </form>
-        </Toevoegen>
         {(organisaties ?? []).map((o) => (
           <Kaart key={o.id} titel={o.naam}>
             <p className="mb-3 text-sm text-zinc-600">
@@ -42,6 +36,12 @@ export default async function Platform({ searchParams }: PageProps<"/platform">)
             </Toevoegen>
           </Kaart>
         ))}
+        <Toevoegen label="Organisatie toevoegen" open={(organisaties ?? []).length === 0}>
+          <form action={maakOrganisatie} className="flex flex-col gap-4">
+            <SlugVelden />
+            <Knop className="sm:self-start">Organisatie aanmaken</Knop>
+          </form>
+        </Toevoegen>
       </div>
     </main>
   );

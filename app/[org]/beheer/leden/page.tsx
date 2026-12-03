@@ -29,6 +29,19 @@ export default async function Leden({ params, searchParams }: PageProps<"/[org]/
       <Melding zoek={zoek} />
       <div className="flex flex-col gap-4">
         <Kaart>
+          <ul className="flex flex-col divide-y divide-zinc-100">
+            {gesorteerd.map((l) => (
+              <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="min-w-0 break-all">{emails.get(l.user_id) ?? "onbekend"}</span>
+                <span className="flex items-center gap-2">
+                  <span className="rounded-full bg-zinc-100 px-3 py-1 text-sm">{l.rol}</span>
+                  <VerwijderKnop actie={verwijderLid} vraag="Deze rol intrekken?">
+                    <ActieVelden {...av} id={l.id} />
+                  </VerwijderKnop>
+                </span>
+              </li>
+            ))}
+          </ul>
           <Toevoegen label="Iemand toevoegen">
             <form action={voegLidToe} className="flex flex-col gap-3">
               <ActieVelden {...av} />
@@ -43,19 +56,6 @@ export default async function Leden({ params, searchParams }: PageProps<"/[org]/
               <Knop className="sm:self-start">Toevoegen</Knop>
             </form>
           </Toevoegen>
-          <ul className="flex flex-col divide-y divide-zinc-100">
-            {gesorteerd.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="min-w-0 break-all">{emails.get(l.user_id) ?? "onbekend"}</span>
-                <span className="flex items-center gap-2">
-                  <span className="rounded-full bg-zinc-100 px-3 py-1 text-sm">{l.rol}</span>
-                  <VerwijderKnop actie={verwijderLid} vraag="Deze rol intrekken?">
-                    <ActieVelden {...av} id={l.id} />
-                  </VerwijderKnop>
-                </span>
-              </li>
-            ))}
-          </ul>
         </Kaart>
       </div>
     </>

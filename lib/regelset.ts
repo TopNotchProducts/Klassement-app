@@ -33,6 +33,13 @@ export const regelsetSchema = z.object({
   /** Minuten; informatief en voor de planning. */
   wedstrijdduur: z.number().int().min(1).max(180).optional(),
   wedstrijdduur_finale: z.number().int().min(1).max(180).optional(),
+  /** Planning (poule- en lotingfase): eerste speeldag en datums zonder wedstrijden. */
+  planning: z
+    .object({
+      begindatum: z.iso.date().optional(),
+      zonder: z.array(z.iso.date()).default([]),
+    })
+    .default({ zonder: [] }),
   /** Knockout: wat bij een gelijke stand. */
   bij_gelijk: z.enum(["strafschoppen"]).default("strafschoppen"),
 });

@@ -37,7 +37,7 @@ export async function wijzigSeizoen(formData: FormData) {
     .update({
       naam: tekst(formData, "naam"),
       startdatum: tekst(formData, "startdatum") || null,
-      einddatum: tekst(formData, "einddatum") || null,
+      ...(formData.has("einddatum") ? { einddatum: tekst(formData, "einddatum") || null } : {}),
       status: status as "concept" | "actief" | "afgesloten",
     })
     .eq("id", tekst(formData, "id"));
@@ -49,7 +49,7 @@ export async function wijzigSeizoen(formData: FormData) {
 export async function maakKlasse(formData: FormData) {
   const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
   const naam = tekst(formData, "naam");
-  if (!naam) terugMet(pad, "fout", "Vul de naam van de klasse in.");
+  if (!naam) terugMet(pad, "fout", "Vul een naam in.");
   const { error } = await supabase.from("poule").insert({
     organisatie_id: organisatie.id,
     fase_id: tekst(formData, "fase_id"),
@@ -75,27 +75,32 @@ export async function verwijderKlasse(formData: FormData) {
   const { supabase, pad, klaar } = await beheerActie(formData);
   const id = tekst(formData, "id");
   const { count } = await supabase.from("wedstrijd").select("id", { count: "exact", head: true }).eq("poule_id", id);
-  if (count) terugMet(pad, "fout", "Deze klasse heeft al wedstrijden en kan niet worden verwijderd.");
+  if (count) terugMet(pad, "fout", "Hier zijn al wedstrijden voor; verwijderen kan niet meer.");
   const { error } = await supabase.from("poule").delete().eq("id", id);
   if (error) terugMet(pad, "fout", foutmelding(error));
   klaar();
-  terugMet(pad, "ok", "De klasse is verwijderd; de teams erin zijn niet meer ingedeeld.");
+  terugMet(pad, "ok", "Verwijderd; de teams erin zijn niet meer ingedeeld.");
 }
 
 export async function maakOnderdeel(formData: FormData) {
-  const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
+  const { supabase, organisatie, slug, pad, klaar } = await beheerActie(formData);
   const naam = tekst(formData, "naam");
-  if (!naam) terugMet(pad, "fout", "Vul een naam in, bijvoorbeeld Beker.");
-  const { error } = await supabase.from("onderdeel").insert({
-    organisatie_id: organisatie.id,
-    seizoen_id: tekst(formData, "seizoen_id"),
-    naam,
-    vorm: "toernooi",
-    volgorde: Number(tekst(formData, "volgorde")) || 1,
-  });
-  if (error) terugMet(pad, "fout", foutmelding(error));
+  if (!naam) terugMet(pad, "fout", "Vul een naam in, bijvoorbeeld Competitie of Beker.");
+  const { data, error } = await supabase
+    .from("onderdeel")
+    .insert({
+      organisatie_id: organisatie.id,
+      seizoen_id: tekst(formData, "seizoen_id"),
+      naam,
+      // De vorm volgt uit de opzet die daarna gekozen wordt.
+      vorm: "toernooi",
+      volgorde: Number(tekst(formData, "volgorde")) || 1,
+    })
+    .select("id")
+    .single();
+  if (error || !data) terugMet(pad, "fout", foutmelding(error));
   klaar();
-  terugMet(pad, "ok", `${naam} is toegevoegd.`);
+  terugMet(`/${slug}/beheer/onderdelen/${data!.id}`, "ok", `${naam} is toegevoegd. Kies nu hoe het gespeeld wordt.`);
 }
 
 export async function verwijderOnderdeel(formData: FormData) {

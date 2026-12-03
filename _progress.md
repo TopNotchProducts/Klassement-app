@@ -131,6 +131,20 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
   (halve finale + finale op één avond); loting voor de handmatige fase (`lib/loting.ts`, scope in
   CLAUDE.md bijgewerkt); sjabloon "Eén wedstrijd" (supercup); "Alle teams doen mee". 260 tests groen,
   e2e opnieuw, screenshots vervangen.
+- [x] UX-feedback Bart ronde 2 (2026-12-03) verwerkt:
+  - competitie en toernooien in één lijst bij het seizoen; sjablonen Competitie (klassen, x keer,
+    optioneel play-offs) / Poules → knockout / Losse wedstrijden → knockout / Alleen knockout
+    (supercup = knockout met 2 teams; sjabloon "Eén wedstrijd" weer weg). Klassen beheer je op het
+    tabblad Teams van de competitie; `/seizoenen/[id]/indelen` stuurt daarheen door.
+  - loting met klassen (`lib/loting.ts`: willekeurig / niet eigen klasse / één uit elke andere klasse,
+    met verslag waar het niet opgaat).
+  - planning: alleen eerste speeldag + datums zonder wedstrijden (in `regelset.planning`); competitie
+    slaat toernooiavonden over; vroeg/laat eerlijk verdeeld (`plan()` in `lib/roundrobin.ts`).
+  - verplaatsen: tijdslot kiezen op de bewerkpagina of slepen op desktop; bezet = ruilen; nooit 2×
+    per avond (`lib/verplaatsen.ts`, gedeeld door client en server).
+  - programma: klasse onder de tijd (mobiel) of als kolom (desktop), teams op eigen regel;
+    "+ toevoegen" overal onder de lijst; tiebreakernotitie per team weg uit de stand;
+    knockout: alleen de winnaar vet, "Zestiende finale".
+  - 265+ tests groen, e2e opnieuw (WAC-stand nog steeds gelijk), screenshots vervangen.
 - [ ] **Chokepoint 5: UX-akkoord van Bart op de toernooiconfiguratie** (nieuwe screenshots) ← WACHT OP BART
-  Open vraag: tiebreakernotitie onder elk team in de stand inkorten?
 - [ ] Daarna: stop voor de demo aan externe organisatoren.

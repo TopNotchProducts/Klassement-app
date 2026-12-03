@@ -4,30 +4,8 @@ import { vereisBeheerder } from "@/lib/auth";
 import { datumTekst } from "@/lib/fase";
 import { STATUS_TEKST, WEEKDAGEN } from "@/lib/seizoen";
 import { aantal } from "@/lib/tekst";
-import {
-  ActieVelden,
-  Invoer,
-  Kaart,
-  Keuze,
-  Knop,
-  KnopLink,
-  Leeg,
-  Melding,
-  PaginaKop,
-  Toevoegen,
-  Bewerkbaar,
-  VerwijderKnop,
-} from "@/components/ui";
-import {
-  maakKlasse,
-  maakOnderdeel,
-  maakSpeelmoment,
-  verwijderKlasse,
-  verwijderOnderdeel,
-  verwijderSpeelmoment,
-  wijzigKlasse,
-  wijzigSeizoen,
-} from "../acties";
+import { ActieVelden, Invoer, Kaart, Keuze, Knop, Leeg, Melding, PaginaKop, Toevoegen, VerwijderKnop } from "@/components/ui";
+import { maakOnderdeel, maakSpeelmoment, verwijderOnderdeel, verwijderSpeelmoment, wijzigSeizoen } from "../acties";
 
 export default async function SeizoenPagina({ params, searchParams }: PageProps<"/[org]/beheer/seizoenen/[seizoen]">) {
   const { org, seizoen: seizoenId } = await params;
@@ -49,10 +27,6 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
   const terug = `/${org}/beheer/seizoenen/${seizoenId}`;
   const av = { org, terug };
   const onderdelen = [...seizoen.onderdeel].sort((a, b) => a.volgorde - b.volgorde);
-  const competitie = onderdelen.find((o) => o.vorm === "competitie");
-  const fase = competitie?.fase.filter((f) => f.type === "poule").sort((a, b) => a.volgorde - b.volgorde)[0];
-  const klassen = [...(fase?.poule ?? [])].sort((a, b) => a.volgorde - b.volgorde);
-  const toernooien = onderdelen.filter((o) => o.vorm === "toernooi");
   const velden = (locaties ?? []).flatMap((l) =>
     [...l.veld].sort((a, b) => a.volgorde - b.volgorde).map((v) => ({ id: v.id, naam: `${l.naam} · ${v.naam}` })),
   );
@@ -69,53 +43,74 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
       <PaginaKop titel={seizoen.naam} uitleg={STATUS_TEKST[seizoen.status]} />
       <Melding zoek={zoek} />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Kaart titel="Klassen van de competitie">
-          {fase && (
-            <Toevoegen label="Klasse toevoegen" open={klassen.length === 0}>
-              <form action={maakKlasse} className="flex flex-col gap-3">
-                <ActieVelden {...av} fase_id={fase.id} volgorde={String(klassen.length)} />
-                <Invoer label="Naam" name="naam" placeholder="1e klasse" required />
-                <Knop className="sm:self-start">Toevoegen</Knop>
-              </form>
-            </Toevoegen>
-          )}
-          <ul className="mb-4 flex flex-col divide-y divide-zinc-100">
-            {klassen.map((k) => (
-              <li key={k.id}>
-                <Bewerkbaar naam={k.naam} details={aantal(k.inschrijving.length, "team", "teams")}>
-                  <form action={wijzigKlasse} className="flex flex-col gap-2">
-                    <ActieVelden {...av} id={k.id} />
-                    <Invoer label="Naam" name="naam" defaultValue={k.naam} required />
-                    <Knop soort="secundair" className="sm:self-start">
-                      Opslaan
-                    </Knop>
-                  </form>
-                  <VerwijderKnop actie={verwijderKlasse} vraag={`${k.naam} verwijderen?`}>
-                    <ActieVelden {...av} id={k.id} />
-                  </VerwijderKnop>
-                </Bewerkbaar>
-              </li>
-            ))}
+        <Kaart titel="Competitie en toernooien">
+          <ul className="flex flex-col divide-y divide-zinc-100">
+            {onderdelen.map((o) => {
+              const fasen = [...o.fase].sort((a, b) => a.volgorde - b.volgorde);
+              const eersteFase = fasen[0];
+              const teams = eersteFase?.poule.reduce((n, p) => n + p.inschrijving.length, 0) ?? 0;
+              const klassen = eersteFase?.type === "poule" ? eersteFase.poule.length : 0;
+              const details = !eersteFase
+                ? "opzet kiezen"
+                : [
+                    klassen > 1 && aantal(klassen, o.vorm === "competitie" ? "klasse" : "poule", o.vorm === "competitie" ? "klassen" : "poules"),
+                    eersteFase.type === "knockout" ? "knockout" : aantal(teams, "team", "teams"),
+                    fasen.length > 1 && `${fasen.length} fasen`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+              // Eén fase: direct naar programma en stand; anders naar het overzicht van de fasen.
+              const href = fasen.length === 1 ? `/${org}/beheer/fasen/${fasen[0].id}` : `/${org}/beheer/onderdelen/${o.id}`;
+              return (
+                <li key={o.id} className="flex items-center justify-between gap-2 py-1">
+                  <Link href={href} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center underline-offset-2 hover:underline">
+                    <span className="font-medium">{o.naam}</span>
+                    <span className="text-sm text-zinc-500">{details} →</span>
+                  </Link>
+                  {fasen.length === 0 && (
+                    <VerwijderKnop actie={verwijderOnderdeel} vraag={`${o.naam} verwijderen?`}>
+                      <ActieVelden {...av} id={o.id} />
+                    </VerwijderKnop>
+                  )}
+                </li>
+              );
+            })}
           </ul>
-          <div className="flex flex-wrap gap-2">
-            <KnopLink href={`${terug}/indelen`} soort="secundair" className="w-full sm:w-auto">
-              Teams indelen
-            </KnopLink>
-            {fase && (
-              <KnopLink href={`/${org}/beheer/fasen/${fase.id}`} className="w-full sm:w-auto">
-                Programma en stand
-              </KnopLink>
-            )}
-          </div>
+          <Toevoegen label="Competitie of toernooi toevoegen" open={onderdelen.length === 0}>
+            <form action={maakOnderdeel} className="flex flex-col gap-3">
+              <ActieVelden {...av} seizoen_id={seizoen.id} volgorde={String(onderdelen.length)} />
+              <Invoer label="Naam" name="naam" placeholder="Beker" required hulp="Bijvoorbeeld Competitie, Beker of Supercup. Daarna kies je hoe het gespeeld wordt." />
+              <Knop className="sm:self-start">Toevoegen</Knop>
+            </form>
+          </Toevoegen>
         </Kaart>
 
         <Kaart titel="Speelmomenten">
           <p className="mb-3 text-sm text-zinc-600">Wanneer en waar wordt er gespeeld? Het programma wordt hier later op ingedeeld.</p>
-          {velden.length === 0 ? (
+          {velden.length === 0 && (
             <Leeg>
               Voeg eerst een <Link className="underline" href={`/${org}/beheer/locaties`}>locatie met velden</Link> toe.
             </Leeg>
-          ) : (
+          )}
+          <ul className="flex flex-col divide-y divide-zinc-100">
+            {speelmomenten.map((m) => (
+              <li key={m.id} className="flex items-start justify-between gap-2 py-2">
+                <div>
+                  <p className="font-medium">
+                    {m.weekdag ? `Elke ${WEEKDAGEN[m.weekdag]}` : m.datum ? datumTekst(m.datum) : ""}
+                  </p>
+                  <p className="text-sm text-zinc-600">
+                    {m.starttijden.map((t) => t.slice(0, 5)).join(", ")} ·{" "}
+                    {m.velden.map((v) => veldNaam.get(v) ?? "?").join(", ")}
+                  </p>
+                </div>
+                <VerwijderKnop actie={verwijderSpeelmoment} vraag="Dit speelmoment verwijderen?">
+                  <ActieVelden {...av} id={m.id} />
+                </VerwijderKnop>
+              </li>
+            ))}
+          </ul>
+          {velden.length > 0 && (
             <Toevoegen label="Speelmoment toevoegen" open={speelmomenten.length === 0}>
               <form action={maakSpeelmoment} className="flex flex-col gap-3">
                 <ActieVelden {...av} seizoen_id={seizoen.id} />
@@ -147,57 +142,13 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
               </form>
             </Toevoegen>
           )}
-          <ul className="flex flex-col divide-y divide-zinc-100">
-            {speelmomenten.map((m) => (
-              <li key={m.id} className="flex items-start justify-between gap-2 py-2">
-                <div>
-                  <p className="font-medium">
-                    {m.weekdag ? `Elke ${WEEKDAGEN[m.weekdag]}` : m.datum ? datumTekst(m.datum) : ""}
-                  </p>
-                  <p className="text-sm text-zinc-600">
-                    {m.starttijden.map((t) => t.slice(0, 5)).join(", ")} ·{" "}
-                    {m.velden.map((v) => veldNaam.get(v) ?? "?").join(", ")}
-                  </p>
-                </div>
-                <VerwijderKnop actie={verwijderSpeelmoment} vraag="Dit speelmoment verwijderen?">
-                  <ActieVelden {...av} id={m.id} />
-                </VerwijderKnop>
-              </li>
-            ))}
-          </ul>
-        </Kaart>
-
-        <Kaart titel="Toernooien en bekers">
-          <Toevoegen label="Toernooi of beker toevoegen" open={toernooien.length === 0}>
-            <form action={maakOnderdeel} className="flex flex-col gap-3">
-              <ActieVelden {...av} seizoen_id={seizoen.id} volgorde={String(onderdelen.length)} />
-              <Invoer label="Naam" name="naam" placeholder="Beker" required hulp="Daarna kies je hoe het gespeeld wordt; ook een losse wedstrijd zoals een supercup." />
-              <Knop className="sm:self-start">Toevoegen</Knop>
-            </form>
-          </Toevoegen>
-          <ul className="flex flex-col divide-y divide-zinc-100">
-            {toernooien.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-2 py-2">
-                <Link href={`/${org}/beheer/onderdelen/${t.id}`} className="flex min-h-11 flex-1 items-center font-medium underline-offset-2 hover:underline">
-                  {t.naam}
-                  <span className="ml-2 text-sm font-normal text-zinc-500">{t.fase.length ? "openen →" : "opzet kiezen →"}</span>
-                </Link>
-                <VerwijderKnop actie={verwijderOnderdeel} vraag={`${t.naam} verwijderen?`}>
-                  <ActieVelden {...av} id={t.id} />
-                </VerwijderKnop>
-              </li>
-            ))}
-          </ul>
         </Kaart>
 
         <Kaart titel="Seizoen">
           <form action={wijzigSeizoen} className="flex flex-col gap-3">
             <ActieVelden {...av} id={seizoen.id} />
             <Invoer label="Naam" name="naam" defaultValue={seizoen.naam} required />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Invoer label="Eerste speeldag" name="startdatum" type="date" defaultValue={seizoen.startdatum ?? ""} />
-              <Invoer label="Laatste speeldag" name="einddatum" type="date" defaultValue={seizoen.einddatum ?? ""} />
-            </div>
+            <Invoer label="Eerste speeldag" name="startdatum" type="date" defaultValue={seizoen.startdatum ?? ""} hulp="Het programma begint hier; het einde volgt uit het aantal wedstrijden." />
             <Keuze label="Status" name="status" defaultValue={seizoen.status} hulp="“Loopt” zodra het seizoen begint; “Afgesloten” na de laatste speeldag.">
               {Object.entries(STATUS_TEKST).map(([waarde, label]) => (
                 <option key={waarde} value={waarde}>

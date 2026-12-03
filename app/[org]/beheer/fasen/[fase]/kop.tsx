@@ -59,8 +59,9 @@ export function FaseKop({
     ...(fase.type !== "knockout" ? [{ id: "teams" as const, label: "Teams", href: `${basis}/teams` }] : []),
     { id: "regels", label: "Regels", href: `${basis}/regels` },
   ];
+  // Eén fase: terug naar het seizoen; meer fasen: naar het overzicht van het onderdeel.
   const terug =
-    onderdeel.vorm === "toernooi"
+    data.fasen.length > 1
       ? { href: `/${org}/beheer/onderdelen/${onderdeel.id}`, tekst: onderdeel.naam }
       : { href: `/${org}/beheer/seizoenen/${seizoen.id}`, tekst: seizoen.naam };
   return (

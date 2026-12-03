@@ -74,7 +74,7 @@ function weekdag(datum: string): number {
   return d === 0 ? 7 : d;
 }
 
-function plusDagen(datum: string, n: number): string {
+export function plusDagen(datum: string, n: number): string {
   const d = new Date(`${datum}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
@@ -117,6 +117,8 @@ export const slotSleutel = (s: Slot) => `${s.datum}|${s.starttijd}|${s.veldId}`;
  * Verdeelt wedstrijden over de slots. Regels: een team speelt hooguit één keer per
  * datum, en de wedstrijden van een team blijven in rondevolgorde. Rondes van
  * verschillende poules worden door elkaar op dezelfde avond gepland.
+ * Per avond krijgen teams zo min mogelijk een tijd die ze al vaak hadden, zodat vroeg en laat
+ * over het seizoen eerlijk verdeeld zijn.
  * Wat niet past, komt in `nietGepland` (de beheerder voegt dan speelmomenten toe).
  */
 export function plan(wedstrijden: TePlannen[], beschikbaar: Slot[]): Planning {
@@ -126,11 +128,14 @@ export function plan(wedstrijden: TePlannen[], beschikbaar: Slot[]): Planning {
   for (const s of beschikbaar) perDatum.set(s.datum, [...(perDatum.get(s.datum) ?? []), s]);
   // Open rondes per team: een team speelt zijn wedstrijden in rondevolgorde.
   const openRondes = (team: string) => wachtrij.filter((w) => w.thuis === team || w.uit === team).map((w) => w.ronde);
+  // Hoe vaak een team al op een bepaalde tijd speelde ("team|19:00" → aantal).
+  const tijdTeller = new Map<string, number>();
 
   for (const [datum, vrij] of perDatum) {
     if (wachtrij.length === 0) break;
     const vandaag = new Set<string>();
-    for (const slot of vrij) {
+    const gekozen: TePlannen[] = [];
+    for (let k = 0; k < vrij.length; k++) {
       const i = wachtrij.findIndex(
         (w) =>
           !vandaag.has(w.thuis) &&
@@ -142,8 +147,49 @@ export function plan(wedstrijden: TePlannen[], beschikbaar: Slot[]): Planning {
       const [w] = wachtrij.splice(i, 1);
       vandaag.add(w.thuis);
       vandaag.add(w.uit);
-      gepland.push({ ...w, ...slot, datum });
+      gekozen.push(w);
     }
+    // De gekozen wedstrijden over de vroegste slots van de avond verdelen, zo dat teams zo weinig
+    // mogelijk een tijd krijgen die ze al vaak hadden (vroeg en laat eerlijk verdeeld).
+    const slots = [...vrij].sort((a, b) => a.starttijd.localeCompare(b.starttijd)).slice(0, gekozen.length);
+    const kosten = (w: TePlannen, t: string) => (tijdTeller.get(`${w.thuis}|${t}`) ?? 0) ** 2 + (tijdTeller.get(`${w.uit}|${t}`) ?? 0) ** 2;
+    const toewijzing = verdeel(gekozen, slots.map((s) => s.starttijd), kosten);
+    toewijzing.forEach((w, i) => {
+      const slot = slots[i];
+      gepland.push({ ...w, ...slot, datum });
+      for (const t of [w.thuis, w.uit]) tijdTeller.set(`${t}|${slot.starttijd}`, (tijdTeller.get(`${t}|${slot.starttijd}`) ?? 0) + 1);
+    });
   }
   return { gepland, nietGepland: wachtrij };
+}
+
+/**
+ * Wedstrijden over de tijden van één avond verdelen met de laagste totale kosten. Exact (alle
+ * volgordes) bij hooguit 7 wedstrijden, anders stap voor stap de goedkoopste keuze.
+ */
+function verdeel<T>(wedstrijden: T[], tijden: string[], kosten: (w: T, tijd: string) => number): T[] {
+  if (wedstrijden.length <= 7) {
+    let beste: T[] = wedstrijden;
+    let laagste = Infinity;
+    const probeer = (rest: T[], gekozen: T[], som: number) => {
+      if (som >= laagste) return;
+      if (rest.length === 0) {
+        laagste = som;
+        beste = gekozen;
+        return;
+      }
+      const t = tijden[gekozen.length];
+      rest.forEach((w, i) => probeer([...rest.slice(0, i), ...rest.slice(i + 1)], [...gekozen, w], som + kosten(w, t)));
+    };
+    probeer(wedstrijden, [], 0);
+    return beste;
+  }
+  const rest = [...wedstrijden];
+  return tijden.map((t) => {
+    let i = 0;
+    rest.forEach((w, j) => {
+      if (kosten(w, t) < kosten(rest[i], t)) i = j;
+    });
+    return rest.splice(i, 1)[0];
+  });
 }

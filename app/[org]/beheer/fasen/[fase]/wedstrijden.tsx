@@ -1,13 +1,16 @@
 // Weergave van het programma in het beheer: lijst per datum, conceptbalk en knockoutboom.
-// Alles werkt zonder JavaScript: een wedstrijd aantikken opent zijn bewerkpagina.
+// Zonder JavaScript werkt alles: een wedstrijd aantikken opent zijn bewerkpagina. Slepen
+// (groot scherm) is een extraatje bovenop.
 import Link from "next/link";
-import { datumTekst, WEDSTRIJD_STATUS_TEKST } from "@/lib/fase";
+import { WEDSTRIJD_STATUS_TEKST } from "@/lib/fase";
 import { rondeNaam } from "@/lib/knockout";
 import { eerste } from "@/lib/stand";
 import { aantal } from "@/lib/tekst";
 import type { Database } from "@/lib/supabase/database.types";
-import { ActieVelden, Kaart, Knop, VerwijderKnop } from "@/components/ui";
-import { publiceer, verwijderConcept } from "../acties";
+import { ActieVelden, Knop, VerwijderKnop } from "@/components/ui";
+import type { Doel, PlanWedstrijd } from "@/lib/verplaatsen";
+import { publiceer, verplaats, verwijderConcept } from "../acties";
+import { ProgrammaLijst, type LijstDag } from "./programma-lijst";
 
 type Uitslag = { score_thuis: number; score_uit: number; winnaar_na_strafschoppen_team_id: string | null };
 export type Wedstrijd = {
@@ -44,17 +47,6 @@ const STATUS_KLEUR: Record<Wedstrijd["status"], string> = {
 
 export function StatusLabel({ status }: { status: Wedstrijd["status"] }) {
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_KLEUR[status]}`}>{WEDSTRIJD_STATUS_TEKST[status]}</span>;
-}
-
-function Score({ w }: { w: Wedstrijd }) {
-  const u = eerste(w.wedstrijd_uitslag);
-  if (!u || !["bezig", "bevestigd", "gestaakt"].includes(w.status)) return null;
-  return (
-    <span className="font-semibold tabular-nums">
-      {u.score_thuis}–{u.score_uit}
-      {u.winnaar_na_strafschoppen_team_id && <span className="ml-1 text-xs font-normal text-zinc-500">(n.s.)</span>}
-    </span>
-  );
 }
 
 export function ConceptBalk({ wedstrijden, faseId, av }: { wedstrijden: Wedstrijd[]; faseId: string; av: Av }) {
@@ -105,7 +97,8 @@ export function knockoutNamen(wedstrijden: Wedstrijd[], bracketNaam: string) {
 
 /**
  * Programma per datum, en per datum een kopje per zaal/veld met de tijden onder elkaar.
- * Een wedstrijd aantikken opent de bewerkpagina. Wedstrijden zonder datum onderaan.
+ * Een wedstrijd aantikken opent de bewerkpagina; op een groot scherm kun je slepen naar een
+ * ander tijdslot (de vrije plekken van die avonden staan er dan ook). Zonder datum onderaan.
  */
 export function WedstrijdLijst({
   wedstrijden,
@@ -113,63 +106,78 @@ export function WedstrijdLijst({
   velden,
   pouleNaam,
   basis,
+  slots = [],
+  alle = [],
+  av,
 }: {
   wedstrijden: Wedstrijd[];
   teamNaam: Map<string, string>;
   velden: Optie[];
   pouleNaam?: Map<string, string>;
   basis: string;
+  /** Alle tijdslots van de getoonde avonden (doelen om naartoe te slepen). */
+  slots?: Doel[];
+  /** Alle wedstrijden van het seizoen (voor de controle bij slepen). */
+  alle?: PlanWedstrijd[];
+  av: Av;
 }) {
   const veldVolgorde = new Map(velden.map((v, i) => [v.id, i]));
   const veldNaam = new Map(velden.map((v) => [v.id, v.naam]));
-  const perDatum = new Map<string, Map<string, Wedstrijd[]>>();
-  const gesorteerd = [...wedstrijden].sort(
-    (a, b) =>
-      (a.datum ?? "9999").localeCompare(b.datum ?? "9999") ||
-      (veldVolgorde.get(a.veld_id ?? "") ?? 999) - (veldVolgorde.get(b.veld_id ?? "") ?? 999) ||
-      (a.starttijd ?? "99").localeCompare(b.starttijd ?? "99") ||
-      (a.ronde ?? 0) - (b.ronde ?? 0),
-  );
-  for (const w of gesorteerd) {
-    const dag = perDatum.get(w.datum ?? "") ?? new Map<string, Wedstrijd[]>();
-    dag.set(w.veld_id ?? "", [...(dag.get(w.veld_id ?? "") ?? []), w]);
-    perDatum.set(w.datum ?? "", dag);
-  }
+  const tijd = (t: string | null) => t?.slice(0, 5) ?? null;
+  const datums = [...new Set(wedstrijden.map((w) => w.datum))].sort((a, b) => (a ?? "9999").localeCompare(b ?? "9999"));
+  const bezet = new Set(alle.map((w) => `${w.datum}|${tijd(w.starttijd)}|${w.veld_id}`));
+
+  const dagen: LijstDag[] = datums.map((datum) => {
+    const vandaag = wedstrijden.filter((w) => w.datum === datum);
+    const vrij = datum ? slots.filter((s) => s.datum === datum && !bezet.has(`${s.datum}|${s.starttijd}|${s.veldId}`)) : [];
+    const veldIds = [...new Set([...vandaag.map((w) => w.veld_id), ...vrij.map((s) => s.veldId)])].sort(
+      (a, b) => (veldVolgorde.get(a ?? "") ?? 999) - (veldVolgorde.get(b ?? "") ?? 999),
+    );
+    return {
+      datum,
+      velden: veldIds.map((veldId) => {
+        const rijen = [
+          ...vandaag
+            .filter((w) => w.veld_id === veldId)
+            .map((w) => ({
+              slot: datum && w.starttijd && veldId ? { datum, starttijd: tijd(w.starttijd)!, veldId } : null,
+              wedstrijd: {
+                id: w.id,
+                datum: w.datum,
+                starttijd: w.starttijd,
+                veld_id: w.veld_id,
+                thuis_team_id: w.thuis_team_id,
+                uit_team_id: w.uit_team_id,
+                status: w.status,
+                thuis: teamNaam.get(w.thuis_team_id ?? "") ?? "?",
+                uit: teamNaam.get(w.uit_team_id ?? "") ?? "?",
+                klasse: (w.poule_id && pouleNaam?.get(w.poule_id)) || null,
+                score: scoreTekst(w),
+              },
+            })),
+          ...vrij.filter((s) => s.veldId === veldId).map((slot) => ({ slot, wedstrijd: null })),
+        ].sort((a, b) => (a.slot?.starttijd ?? a.wedstrijd?.starttijd ?? "99").localeCompare(b.slot?.starttijd ?? b.wedstrijd?.starttijd ?? "99"));
+        return { veldId, naam: veldId ? veldNaam.get(veldId) ?? "?" : null, rijen };
+      }),
+    };
+  });
 
   return (
-    <div className="flex flex-col gap-4">
-      {[...perDatum].map(([datum, perVeld]) => (
-        <Kaart key={datum || "zonder"} titel={datum ? <span className="capitalize">{datumTekst(datum)}</span> : "Nog zonder datum"}>
-          <div className="flex flex-col gap-3">
-            {[...perVeld].map(([veld, lijst]) => (
-              <section key={veld || "geen"}>
-                {(veld || perVeld.size > 1) && (
-                  <h3 className="mb-1 text-sm font-semibold text-zinc-600">{veld ? veldNaam.get(veld) ?? "?" : "Nog geen veld"}</h3>
-                )}
-                <ul className="divide-y divide-zinc-100 border-y border-zinc-100">
-                  {lijst.map((w) => (
-                    <li key={w.id}>
-                      <Link href={`${basis}/wedstrijd/${w.id}`} className="flex min-h-11 items-center gap-3 py-1.5 hover:bg-zinc-50">
-                        <span className="w-11 shrink-0 tabular-nums text-zinc-500">{w.starttijd?.slice(0, 5) ?? "—"}</span>
-                        <span className="min-w-0 flex-1">
-                          {teamNaam.get(w.thuis_team_id ?? "") ?? "?"} – {teamNaam.get(w.uit_team_id ?? "") ?? "?"}
-                          {w.poule_id && pouleNaam?.get(w.poule_id) && (
-                            <span className="ml-2 text-xs text-zinc-500">{pouleNaam.get(w.poule_id)}</span>
-                          )}
-                        </span>
-                        <Score w={w} />
-                        {!["concept", "gepland"].includes(w.status) && <StatusLabel status={w.status} />}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-        </Kaart>
-      ))}
-    </div>
+    <ProgrammaLijst
+      dagen={dagen}
+      alle={alle}
+      teamNamen={Object.fromEntries(teamNaam)}
+      basis={basis}
+      verplaats={verplaats}
+      av={av}
+    />
   );
+}
+
+function scoreTekst(w: Wedstrijd) {
+  const u = eerste(w.wedstrijd_uitslag);
+  if (!u || !["bezig", "bevestigd", "gestaakt"].includes(w.status)) return null;
+  return `${u.score_thuis}–${u.score_uit}${u.winnaar_na_strafschoppen_team_id ? " (n.s.)" : ""}`;
 }
 
 function Wanneer({ w, veldNaam }: { w: Wedstrijd; veldNaam: Map<string, string> }) {
@@ -204,9 +212,17 @@ export function Boom({
     wedstrijden.filter((w) => (w.ronde ?? 1) === i + 1).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)),
   );
   const veldNaam = new Map(velden.map((v) => [v.id, v.naam]));
+  // Vet alleen de winnaar, en pas als de wedstrijd bevestigd is.
+  const winnaar = (w: Wedstrijd) => {
+    const u = eerste(w.wedstrijd_uitslag);
+    if (!u || w.status !== "bevestigd") return null;
+    if (u.score_thuis !== u.score_uit) return u.score_thuis > u.score_uit ? w.thuis_team_id : w.uit_team_id;
+    return u.winnaar_na_strafschoppen_team_id;
+  };
   const team = (w: Wedstrijd, kant: "thuis" | "uit") => {
     const id = w[`${kant}_team_id`];
-    return id ? <span className="font-medium">{teamNaam.get(id)}</span> : <span className="text-zinc-500">{herkomst(w, kant)}</span>;
+    if (!id) return <span className="text-zinc-500">{herkomst(w, kant)}</span>;
+    return <span className={winnaar(w) === id ? "font-semibold" : undefined}>{teamNaam.get(id)}</span>;
   };
   const score = (w: Wedstrijd, kant: "thuis" | "uit") => {
     const u = eerste(w.wedstrijd_uitslag);
@@ -237,9 +253,12 @@ export function Boom({
                         <Wanneer w={w} veldNaam={veldNaam} />
                       </span>
                     </span>
-                    <span className="mt-0.5 block">
-                      {team(w, "thuis")} {score(w, "thuis")} <span className="text-zinc-400">–</span> {team(w, "uit")} {score(w, "uit")}
-                    </span>
+                    {(["thuis", "uit"] as const).map((kant) => (
+                      <span key={kant} className="mt-0.5 flex justify-between gap-2">
+                        {team(w, kant)}
+                        {score(w, kant)}
+                      </span>
+                    ))}
                     {!["concept", "gepland"].includes(w.status) && (
                       <span className="mt-1 block">
                         <StatusLabel status={w.status} />

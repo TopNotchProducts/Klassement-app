@@ -123,9 +123,9 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
   padsegment.
 - **Migraties:** `supabase/migrations/YYYYMMDDHHMMSS_beschrijving.sql`. Wijzig nooit een
   gedraaide migratie; voeg altijd een nieuwe toe.
-- **UI-patroon beheer:** toevoegen via “+ X toevoegen” (klapt het formulier open, bovenaan
-  wat het aanvult); wijzigen via een regel met “wijzigen” (formulier over de volle breedte).
-  Wedstrijden bewerk je op een eigen pagina, niet inline.
+- **UI-patroon beheer:** toevoegen via “+ X toevoegen” (klapt het formulier open, ónder de
+  lijst die het aanvult); wijzigen via een regel met “wijzigen” (formulier over de volle
+  breedte). Wedstrijden bewerk je op een eigen pagina, niet inline.
 - **Enums/types:** lowercase snake_case in de database. De weergavetekst komt uit het
   sportprofiel.
 
@@ -156,7 +156,8 @@ van meerdere organisaties.
   zijn voorlopig publiek leesbaar; publiceren volgt in Fase 3.
 
 ### Datamodel — fasemodel
-- `onderdeel` (seizoen, naam, vorm: `competitie` | `toernooi`, volgorde)
+- `onderdeel` (seizoen, naam, vorm: `competitie` | `toernooi`, volgorde). Competitie, beker en
+  supercup maak je op dezelfde manier aan; de vorm volgt uit het gekozen sjabloon.
 - `fase` (onderdeel, volgorde, type: `poule` | `handmatig` | `knockout`, regelset jsonb,
   ranglijst: `per_poule` | `totaal`)
 - `poule` (fase, naam, volgorde). Een competitie heeft één poule per klasse.
@@ -206,19 +207,18 @@ van meerdere organisaties.
 - `wedstrijdduur`, `wedstrijdduur_finale` (informatief en voor de planning)
 - Knockout: `bij_gelijk`: `strafschoppen`.
 
-### Toernooisjablonen (wat de beheerder kiest)
-1. Alleen knockout
-2. Poules → knockout
-3. Poules → meerdere knockouts (A/B)
-4. Handmatige wedstrijden → totaalranglijst → meerdere knockouts
-5. Eén losse wedstrijd (bijvoorbeeld de Supercup): teams kiest de beheerder zelf
+### Sjablonen per onderdeel (wat de beheerder kiest)
+1. Competitie: klassen, iedereen tegen iedereen (x keer), optioneel play-offs (knockouts)
+2. Poules → een of meer knockouts (A/B)
+3. Losse wedstrijden (loting of invoer) → totaalranglijst → een of meer knockouts
+4. Alleen knockout; met twee teams is dat één wedstrijd (bijvoorbeeld de Supercup)
 
 - **Knockout:**
   - Standaard seeding: 1–16, 8–9, 5–12, 4–13, 2–15, 7–10, 6–11, 3–14 (en het equivalent voor
     andere groottes, met byes als het aantal geen macht van 2 is).
   - De boom is gegenereerd, maar **bewerkbaar**.
   - Winnaars stromen automatisch door naar `winnaar_naar_*`.
-- Een **losse wedstrijd** (bijvoorbeeld de Supercup) valt buiten elke ranglijst.
+- Een knockout (ook een supercup van één wedstrijd) heeft geen ranglijst.
 
 ### Functionaliteit v1
 - **Beheer:**
@@ -226,10 +226,14 @@ van meerdere organisaties.
   - Locaties, velden en speelmomenten instellen.
   - Spelers: CRUD, overschrijven, CSV-import, uitnodigingslink voor de aanvoerder.
   - **Round-robin-generator** voor poules, met verdeling over speelmomenten en velden →
-    concept → handmatig schuiven → publiceren.
-  - **Handmatige fase:** loting (n willekeurige tegenstanders per team, nooit dubbel), snel
-    invoerscherm en CSV-import, met waarschuwingen (geen blokkades) bij dubbele tegenstanders
-    of ongelijke aantallen.
+    concept → handmatig schuiven → publiceren. Je kiest alleen de eerste speeldag en datums
+    zonder wedstrijden; een competitie slaat toernooiavonden vanzelf over. Elk team speelt
+    hooguit één keer per avond, en vroeg en laat worden eerlijk verdeeld.
+  - **Handmatige fase:** loting (n tegenstanders per team, nooit dubbel; willekeurig, niet uit
+    de eigen klasse, of één uit elke andere klasse), snel invoerscherm en CSV-import, met
+    waarschuwingen (geen blokkades) bij dubbele tegenstanders of ongelijke aantallen.
+  - **Wedstrijd verplaatsen:** een tijdslot kiezen (bewerkpagina) of slepen (groot scherm).
+    Een bezet slot betekent ruilen. Nooit twee wedstrijden voor één team op één avond.
   - Knockoutrondes inplannen per datum; meerdere rondes op één avond mag (halve finale en
     finale), de latere ronde start na de vorige.
   - Toernooi draaien: doorstroming bevestigen → knockout genereren.

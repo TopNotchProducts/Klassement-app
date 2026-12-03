@@ -2,12 +2,13 @@
 // - WAC-regressie end-to-end: handmatige fase → ranglijst = v_bekerstand → doorstroming naar twee bekers
 // - round-robin genereren als concept en publiceren
 // - knockoutboom met byes, opnieuw maken
-// - loting, één losse wedstrijd, knockoutrondes inplannen (halve finale en finale op één avond)
+// - loting, supercup (knockout met 2 teams), knockoutrondes inplannen (halve finale en finale op één avond)
+// - competitie: eerste speeldag, datums zonder wedstrijden en toernooiavonden overslaan; verplaatsen en ruilen
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { genereerProgramma, lootProgramma, maakToernooi, planKnockoutRondes, voerDoorstromingUit, zetBoom } from "@/lib/programma";
+import { genereerProgramma, lootProgramma, maakToernooi, planKnockoutRondes, verplaatsWedstrijd, voerDoorstromingUit, zetBoom } from "@/lib/programma";
 import { vasteKans } from "@/lib/loting";
 import { bouwStructuur } from "@/lib/sjabloon";
 import { laadStand } from "@/lib/stand";
@@ -146,7 +147,7 @@ describe.skipIf(!heeftDatabase)("programma en toernooien (database)", () => {
     const veld = await voegToe<Rij>("veld", { organisatie_id: org, locatie_id: locatie.id, naam: "Veld 1", volgorde: 1 });
     // Vrijdag, twee starttijden op één veld: 2 wedstrijden per avond.
     await voegToe("speelmoment", { organisatie_id: org, seizoen_id: seizoen.id, weekdag: 5, starttijden: ["19:00", "20:00"], velden: [veld.id] });
-    const { fasen } = await toernooi("Zomercup", { sjabloon: "poules_knockout", poules: 2, knockouts: [{ naam: "Finaleronde", van: 1, tot: 2 }] });
+    const { fasen } = await toernooi("Zomercup", { sjabloon: "poules_knockouts", poules: 2, knockouts: [{ naam: "Finaleronde", van: 1, tot: 2 }] });
     const poule = fasen[0];
     const { data: teams } = await db
       .from("team")
@@ -157,7 +158,7 @@ describe.skipIf(!heeftDatabase)("programma en toernooien (database)", () => {
       teams!.map((t) => ({ organisatie_id: org, team_id: t.id, poule_id: t.naam.startsWith("P") ? pa.id : pb.id })),
     );
 
-    const res = await genereerProgramma(db, org, poule.id, { van: "2027-01-01", tot: "2027-03-31" });
+    const res = await genereerProgramma(db, org, poule.id, { van: "2027-01-01" });
     expect(res).toMatchObject({ ok: "9 wedstrijden aangemaakt als concept.", nietGepland: 0 });
     const { data: concept } = await db.from("wedstrijd").select("datum, starttijd, thuis_team_id, uit_team_id, status").eq("fase_id", poule.id);
     expect(concept!.every((w) => w.status === "concept" && w.datum)).toBe(true);
@@ -168,13 +169,13 @@ describe.skipIf(!heeftDatabase)("programma en toernooien (database)", () => {
     expect(new Set(concept!.map((w) => `${w.datum} ${w.starttijd}`)).size).toBe(9);
 
     // Opnieuw genereren vervangt het concept.
-    await genereerProgramma(db, org, poule.id, { van: "2027-01-01", tot: "2027-03-31" });
+    await genereerProgramma(db, org, poule.id, { van: "2027-01-01" });
     const { count } = await db.from("wedstrijd").select("id", { count: "exact", head: true }).eq("fase_id", poule.id);
     expect(count).toBe(9);
 
     // Publiceren; daarna weigert opnieuw genereren.
     expect((await db.from("wedstrijd").update({ status: "gepland" }).eq("fase_id", poule.id).eq("status", "concept")).error).toBeNull();
-    expect(await genereerProgramma(db, org, poule.id, { van: "2027-01-01", tot: "2027-03-31" })).toMatchObject({ fout: expect.stringMatching(/al gepubliceerd/) });
+    expect(await genereerProgramma(db, org, poule.id, { van: "2027-01-01" })).toMatchObject({ fout: expect.stringMatching(/al gepubliceerd/) });
   }, 120_000);
 
   it("knockout met byes en opnieuw maken; na een gespeelde wedstrijd niet meer", async () => {
@@ -195,11 +196,7 @@ describe.skipIf(!heeftDatabase)("programma en toernooien (database)", () => {
     expect(await zetBoom(db, org, bracket, ids)).toMatchObject({ fout: expect.stringMatching(/al gespeeld/) });
   }, 120_000);
 
-  it("loting, een losse wedstrijd en knockoutrondes op één avond", async () => {
-    // Eén losse wedstrijd: direct aangemaakt, teams nog open.
-    const supercup = await toernooi("Supercup 2", { sjabloon: "losse_wedstrijd", poules: 0, knockouts: [{ naam: "Supercup", van: 1, tot: 2 }] });
-    const { data: los } = await db.from("wedstrijd").select("thuis_team_id, uit_team_id, status, ronde").eq("fase_id", supercup.fasen[0].id);
-    expect(los).toEqual([{ thuis_team_id: null, uit_team_id: null, status: "concept", ronde: 1 }]);
+  it("loting, een supercup en knockoutrondes op één avond", async () => {
 
     // Loting: 9 teams × 3 wedstrijden = 13 wedstrijden, nooit dubbel.
     const { fasen } = await toernooi("Lotingbeker", { sjabloon: "handmatig_knockouts", poules: 0, knockouts: [{ naam: "Lotingfinale", van: 1, tot: 4 }] });
@@ -227,6 +224,12 @@ describe.skipIf(!heeftDatabase)("programma en toernooien (database)", () => {
     const locatie = await voegToe<Rij>("locatie", { organisatie_id: org, naam: "Bekerhal" });
     const veld = await voegToe<Rij>("veld", { organisatie_id: org, locatie_id: locatie.id, naam: "Zaal", volgorde: 1 });
     await voegToe("speelmoment", { organisatie_id: org, seizoen_id: seizoen.id, datum: "2027-05-14", starttijden: ["19:00", "20:00", "21:00"], velden: [veld.id] });
+    // Supercup: alleen knockout met twee teams is één wedstrijd.
+    const supercup = await toernooi("Supercup 2", { sjabloon: "knockout", poules: 0, knockouts: [], standaardNaam: "Supercup 2" });
+    expect(await zetBoom(db, org, supercup.fasen[0].bracket[0].id, teams!.slice(0, 2).map((t) => t.id))).toEqual({
+      ok: "Supercup 2: 1 wedstrijd aangemaakt als concept.",
+    });
+
     const bracket = ko.bracket[0].id;
     await zetBoom(db, org, bracket, teams!.slice(0, 4).map((t) => t.id));
     const res = await planKnockoutRondes(db, bracket, new Map([[1, "2027-05-14"], [2, "2027-05-14"]]));
@@ -238,5 +241,38 @@ describe.skipIf(!heeftDatabase)("programma en toernooien (database)", () => {
     expect(halve).toHaveLength(2);
     expect(halve.every((t) => t !== null)).toBe(true);
     expect(finale.starttijd!.slice(0, 5) > halve[1]).toBe(true);
+  }, 120_000);
+
+  it("competitie: eerste speeldag, datums zonder en toernooiavonden overslaan; verplaatsen en ruilen", async () => {
+    // De Zomercup (toernooi) speelt op de vrijdagen in januari; de competitie slaat die over.
+    const { onderdeel, fasen } = await toernooi("Competitie", { sjabloon: "competitie", poules: ["1e klasse"], knockouts: [] });
+    expect((await db.from("onderdeel").select("vorm").eq("id", onderdeel.id).single()).data).toEqual({ vorm: "competitie" });
+    const { data: teams } = await db
+      .from("team")
+      .insert(["C1", "C2", "C3", "C4"].map((naam) => ({ organisatie_id: org, naam })))
+      .select("id");
+    await db.from("inschrijving").insert(teams!.map((t) => ({ organisatie_id: org, team_id: t.id, poule_id: fasen[0].poule[0].id })));
+    expect(await genereerProgramma(db, org, fasen[0].id, { van: "2027-01-01", zonder: ["2027-02-12"] })).toMatchObject({ nietGepland: 0 });
+    const { data: programma } = await db
+      .from("wedstrijd")
+      .select("id, datum, starttijd, veld_id, thuis_team_id, uit_team_id")
+      .eq("fase_id", fasen[0].id)
+      .order("datum")
+      .order("starttijd");
+    expect([...new Set(programma!.map((w) => w.datum))]).toEqual(["2027-02-05", "2027-02-19", "2027-02-26"]);
+
+    const naam = (t: string) => t;
+    const [a, b] = programma!; // allebei op 5 februari, 19:00 en 20:00
+    const veld = a.veld_id!;
+    // Naar een andere avond waar de teams al spelen: geweigerd.
+    expect(await verplaatsWedstrijd(db, a.id, { datum: "2027-02-19", starttijd: "20:00", veldId: veld }, naam)).toMatchObject({
+      fout: expect.stringMatching(/speelt die avond al|op de oude avond al/),
+    });
+    // Op dezelfde avond ruilen.
+    expect(await verplaatsWedstrijd(db, a.id, { datum: "2027-02-05", starttijd: "20:00", veldId: veld }, naam)).toEqual({ ok: "De wedstrijden zijn van plek geruild." });
+    const tijden = await db.from("wedstrijd").select("id, starttijd").in("id", [a.id, b.id]);
+    expect(Object.fromEntries(tijden.data!.map((w) => [w.id, w.starttijd!.slice(0, 5)]))).toEqual({ [a.id]: "20:00", [b.id]: "19:00" });
+    // Naar een vrije avond: verplaatst.
+    expect(await verplaatsWedstrijd(db, a.id, { datum: "2027-02-12", starttijd: "19:00", veldId: veld }, naam)).toEqual({ ok: "De wedstrijd is verplaatst." });
   }, 120_000);
 });

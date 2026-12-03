@@ -5,22 +5,25 @@ import type { Database } from "./supabase/database.types";
 import { bepaalDoorstroming } from "./doorstroming";
 import { foutmelding } from "./fouten";
 import { bouwKnockout, planKnockout } from "./knockout";
-import { lootWedstrijden } from "./loting";
-import { plan, roundRobin, slots, slotSleutel, type Speelmoment, type TePlannen } from "./roundrobin";
+import { lootWedstrijden, lotingVerslag, type LotingModus } from "./loting";
+import { plan, plusDagen, roundRobin, slots, slotSleutel, type Speelmoment, type TePlannen } from "./roundrobin";
 import type { Structuur } from "./sjabloon";
 import { laadStand } from "./stand";
+import { aantal } from "./tekst";
+import { controleerVerplaatsing, type Doel, type PlanWedstrijd } from "./verplaatsen";
 
 type Client = SupabaseClient<Database>;
 type Resultaat = { fout: string } | { ok: string };
 
-/** Fasen, poules, brackets en doorstroomregels van een sjabloon in één keer aanmaken. */
+/** Fasen, poules, brackets en doorstroomregels van een sjabloon in één keer aanmaken (en de vorm van het onderdeel zetten). */
 export async function maakToernooi(supabase: Client, organisatieId: string, onderdeelId: string, structuur: Structuur): Promise<Resultaat> {
   const { count } = await supabase.from("fase").select("id", { count: "exact", head: true }).eq("onderdeel_id", onderdeelId);
-  if ((count ?? 0) > 0) return { fout: "Dit toernooi heeft al een opzet. Verwijder die eerst." };
+  if ((count ?? 0) > 0) return { fout: "Dit onderdeel heeft al een opzet. Verwijder die eerst." };
 
   const faseIds = structuur.fasen.map(() => crypto.randomUUID());
   const bracketIds = structuur.fasen.map((f) => f.brackets.map(() => crypto.randomUUID()));
   const stappen = [
+    () => supabase.from("onderdeel").update({ vorm: structuur.vorm }).eq("id", onderdeelId),
     () =>
       supabase.from("fase").insert(
         structuur.fasen.map((f, i) => ({
@@ -55,22 +58,11 @@ export async function maakToernooi(supabase: Client, organisatieId: string, onde
           naar_bracket_id: bracketIds[d.naarFase][d.naarBracket],
         })),
       ),
-    () =>
-      structuur.losseWedstrijd
-        ? supabase.from("wedstrijd").insert({
-            organisatie_id: organisatieId,
-            fase_id: faseIds[0],
-            bracket_id: bracketIds[0][0],
-            ronde: 1,
-            slot: 1,
-            status: "concept" as const,
-          })
-        : Promise.resolve({ error: null }),
   ];
   for (const stap of stappen) {
     const { error } = await stap();
     if (error) {
-      // Opruimen: poules, brackets, doorstroomregels en wedstrijden gaan mee met de fase (cascade).
+      // Opruimen: poules, brackets en doorstroomregels gaan mee met de fase (cascade).
       await supabase.from("fase").delete().in("id", faseIds);
       return { fout: foutmelding(error) };
     }
@@ -78,32 +70,42 @@ export async function maakToernooi(supabase: Client, organisatieId: string, onde
   return { ok: "De opzet is aangemaakt." };
 }
 
+/** Planningsperiode: vanaf `van`, zonder de datums in `zonder`. Het einde volgt uit het aantal wedstrijden. */
+export interface Periode {
+  van: string;
+  zonder?: string[];
+}
+
+/** Zo ver vooruit wordt hooguit gepland (ruim een seizoen). */
+const HORIZON_DAGEN = 400;
+
 /** Speelmomenten en bezette slots van het seizoen waartoe een fase hoort. */
 async function seizoenPlanning(supabase: Client, faseId: string) {
   const { data: fase } = await supabase.from("fase").select("onderdeel (seizoen_id)").eq("id", faseId).single();
   const seizoenId = (Array.isArray(fase?.onderdeel) ? fase.onderdeel[0] : fase?.onderdeel)?.seizoen_id;
   const [{ data: momenten }, { data: onderdelen }] = await Promise.all([
     supabase.from("speelmoment").select("weekdag, datum, starttijden, velden").eq("seizoen_id", seizoenId!),
-    supabase.from("onderdeel").select("fase (id)").eq("seizoen_id", seizoenId!),
+    supabase.from("onderdeel").select("id, vorm, fase (id)").eq("seizoen_id", seizoenId!),
   ]);
   const faseIds = (onderdelen ?? []).flatMap((o) => o.fase.map((f) => f.id));
+  const onderdeelVan = new Map((onderdelen ?? []).flatMap((o) => o.fase.map((f) => [f.id, o] as const)));
   const { data: gepland } = await supabase
     .from("wedstrijd")
-    .select("id, fase_id, status, datum, starttijd, veld_id")
+    .select("id, fase_id, status, datum, starttijd, veld_id, thuis_team_id, uit_team_id")
     .in("fase_id", faseIds)
     .not("datum", "is", null);
-  return { momenten: (momenten ?? []) as Speelmoment[], gepland: gepland ?? [] };
+  return { momenten: (momenten ?? []) as Speelmoment[], gepland: gepland ?? [], onderdeelVan };
 }
 
 /**
  * Round-robin voor alle poules van een fase, ingepland over de speelmomenten van het
- * seizoen tussen `van` en `tot`. Alles komt als concept; een bestaand concept wordt vervangen.
+ * seizoen vanaf `periode.van`. Alles komt als concept; een bestaand concept wordt vervangen.
  */
 export async function genereerProgramma(
   supabase: Client,
   organisatieId: string,
   faseId: string,
-  periode: { van: string; tot: string },
+  periode: Periode,
 ): Promise<Resultaat & { nietGepland?: number }> {
   const { data: fase } = await supabase
     .from("fase")
@@ -144,20 +146,30 @@ async function schrijfConcept(
   organisatieId: string,
   faseId: string,
   teNemen: (TePlannen & { pouleId: string })[],
-  periode: { van: string; tot: string } | null,
+  periode: Periode | null,
 ): Promise<Resultaat & { nietGepland?: number }> {
   let planning: { gepland: (TePlannen & { datum: string; starttijd: string; veldId: string })[]; nietGepland: TePlannen[] } = {
     gepland: [],
     nietGepland: teNemen,
   };
   if (periode) {
-    const { momenten, gepland } = await seizoenPlanning(supabase, faseId);
+    const { momenten, gepland, onderdeelVan } = await seizoenPlanning(supabase, faseId);
+    const eigen = onderdeelVan.get(faseId);
+    const anders = gepland.filter((w) => !(w.fase_id === faseId && w.status === "concept"));
     const bezet = new Set(
-      gepland
-        .filter((w) => !(w.fase_id === faseId && w.status === "concept") && w.starttijd && w.veld_id)
+      anders
+        .filter((w) => w.starttijd && w.veld_id)
         .map((w) => slotSleutel({ datum: w.datum!, starttijd: w.starttijd!.slice(0, 5), veldId: w.veld_id! })),
     );
-    planning = plan(teNemen, slots(momenten, periode.van, periode.tot, bezet));
+    // Een competitie slaat de avonden van toernooien (zoals bekeravonden) helemaal over.
+    const zonder = new Set([
+      ...(periode.zonder ?? []),
+      ...(eigen?.vorm === "competitie"
+        ? anders.filter((w) => onderdeelVan.get(w.fase_id)?.vorm === "toernooi").map((w) => w.datum!)
+        : []),
+    ]);
+    const tot = plusDagen(periode.van, HORIZON_DAGEN);
+    planning = plan(teNemen, slots(momenten, periode.van, tot, bezet).filter((s) => !zonder.has(s.datum)));
   }
   const pouleVan = new Map(teNemen.map((w) => [w.sleutel, w.pouleId]));
 
@@ -180,19 +192,45 @@ async function schrijfConcept(
   }));
   const { error } = await supabase.from("wedstrijd").insert(rijen);
   if (error) return { fout: foutmelding(error) };
-  return { ok: `${rijen.length} wedstrijden aangemaakt als concept.`, nietGepland: periode ? planning.nietGepland.length : 0 };
+  return { ok: `${aantal(rijen.length, "wedstrijd", "wedstrijden")} aangemaakt als concept.`, nietGepland: periode ? planning.nietGepland.length : 0 };
 }
 
 /**
- * Loting voor een fase met losse wedstrijden: elk ingeschreven team krijgt `perTeam` willekeurige
- * tegenstanders (nooit dubbel). Vervangt het concept; kan niet meer als er al gepubliceerd is.
+ * De klasse van elk team in de competitie van hetzelfde seizoen (poule-id → via inschrijving),
+ * voor een loting met regels over klassen. Leeg als er geen competitie is.
+ */
+export async function klassenVanSeizoen(supabase: Client, faseId: string): Promise<{ klasse: Map<string, string>; namen: Map<string, string> }> {
+  const { data: fase } = await supabase.from("fase").select("onderdeel (seizoen_id)").eq("id", faseId).single();
+  const seizoenId = (Array.isArray(fase?.onderdeel) ? fase.onderdeel[0] : fase?.onderdeel)?.seizoen_id;
+  const { data: onderdelen } = await supabase
+    .from("onderdeel")
+    .select("volgorde, fase (volgorde, type, poule (id, naam, inschrijving (team_id)))")
+    .eq("seizoen_id", seizoenId!)
+    .eq("vorm", "competitie")
+    .order("volgorde");
+  const competitie = (onderdelen ?? [])
+    .flatMap((o) => [...o.fase].sort((a, b) => a.volgorde - b.volgorde))
+    .find((f) => f.type === "poule" && f.poule.length > 1);
+  const klasse = new Map<string, string>();
+  const namen = new Map<string, string>();
+  for (const p of competitie?.poule ?? []) {
+    namen.set(p.id, p.naam);
+    for (const i of p.inschrijving) klasse.set(i.team_id, p.id);
+  }
+  return { klasse, namen };
+}
+
+/**
+ * Loting voor een fase met losse wedstrijden: elk ingeschreven team krijgt `perTeam` tegenstanders
+ * (nooit dubbel), eventueel met regels over klassen. Vervangt het concept; kan niet meer als er
+ * al gepubliceerd is. `meldingen` zegt waar de loting afwijkt.
  */
 export async function lootProgramma(
   supabase: Client,
   organisatieId: string,
   faseId: string,
-  opties: { perTeam: number; periode: { van: string; tot: string } | null; kans?: () => number },
-): Promise<Resultaat & { nietGepland?: number }> {
+  opties: { perTeam: number; periode: Periode | null; modus?: LotingModus; kans?: () => number; naam?: (id: string) => string },
+): Promise<Resultaat & { nietGepland?: number; meldingen?: string[] }> {
   const { data: fase } = await supabase.from("fase").select("id, type, poule (id, inschrijving (team_id))").eq("id", faseId).single();
   if (!fase || fase.type !== "handmatig") return { fout: "Loten kan alleen bij een fase met losse wedstrijden." };
   const { count: gepubliceerd } = await supabase
@@ -204,18 +242,32 @@ export async function lootProgramma(
   const poule = fase.poule[0];
   const teams = (poule?.inschrijving ?? []).map((i) => i.team_id).sort();
   if (!poule || teams.length < 2) return { fout: "Kies eerst bij Teams welke teams meedoen (minstens twee)." };
-  if (!Number.isInteger(opties.perTeam) || opties.perTeam < 1) return { fout: "Kies hoeveel wedstrijden elk team speelt." };
-  if (opties.perTeam > teams.length - 1) {
+
+  const modus = opties.modus ?? "willekeurig";
+  let perTeam = opties.perTeam;
+  let klasse: Map<string, string> | undefined;
+  if (modus !== "willekeurig") {
+    klasse = (await klassenVanSeizoen(supabase, faseId)).klasse;
+    const klassen = new Set(teams.map((t) => klasse!.get(t)).filter(Boolean));
+    if (klassen.size < 2) return { fout: "Voor deze loting zijn minstens twee klassen in de competitie nodig." };
+    const zonder = teams.filter((t) => !klasse!.has(t));
+    if (zonder.length) return { fout: `${zonder.length === 1 ? "Eén team staat" : `${zonder.length} teams staan`} niet in een klasse van de competitie. Deel ze eerst in.` };
+    if (modus === "elke_andere_klasse") perTeam = klassen.size - 1;
+  }
+  if (!Number.isInteger(perTeam) || perTeam < 1) return { fout: "Kies hoeveel wedstrijden elk team speelt." };
+  if (perTeam > teams.length - 1) {
     return { fout: `Met ${teams.length} teams kan elk team hooguit ${teams.length - 1} verschillende tegenstanders hebben.` };
   }
-  const paringen = lootWedstrijden(teams, opties.perTeam, opties.kans);
-  return schrijfConcept(
+  const paringen = lootWedstrijden(teams, perTeam, { kans: opties.kans, klasse, modus });
+  const res = await schrijfConcept(
     supabase,
     organisatieId,
     faseId,
     paringen.map((p, i) => ({ ...p, sleutel: String(i), pouleId: poule.id })),
     opties.periode,
   );
+  if ("fout" in res) return res;
+  return { ...res, meldingen: lotingVerslag(paringen, teams, perTeam, opties.naam ?? ((id) => id), klasse, modus) };
 }
 
 /** Rondes van een knockout inplannen: per ronde een datum; tijden en velden uit de speelmomenten. */
@@ -288,7 +340,7 @@ export async function zetBoom(supabase: Client, organisatieId: string, bracketId
     })),
   );
   if (error) return { fout: foutmelding(error) };
-  return { ok: `${bracket.naam}: ${boom.length} wedstrijden aangemaakt als concept.` };
+  return { ok: `${bracket.naam}: ${aantal(boom.length, "wedstrijd", "wedstrijden")} aangemaakt als concept.` };
 }
 
 /** Doorstroming van een fase: de ranglijst gaat volgens de doorstroomregels naar de knockouts (of poules). */
@@ -337,4 +389,66 @@ export async function voerDoorstromingUit(
     }
   }
   return { ok: gelukt.join(" ") };
+}
+
+/** Alle wedstrijden met een datum in het seizoen van een fase (alle onderdelen), voor verplaatsen. */
+export async function seizoenWedstrijden(supabase: Client, faseId: string): Promise<PlanWedstrijd[]> {
+  return (await seizoenPlanning(supabase, faseId)).gepland;
+}
+
+/**
+ * Een wedstrijd naar een ander tijdslot; staat daar al een wedstrijd, dan ruilen ze van plek.
+ * Weigert als een team daardoor twee keer op één avond speelt (zie lib/verplaatsen.ts).
+ */
+export async function verplaatsWedstrijd(
+  supabase: Client,
+  wedstrijdId: string,
+  doel: Doel,
+  naam: (teamId: string) => string,
+): Promise<Resultaat> {
+  const { data: w } = await supabase
+    .from("wedstrijd")
+    .select("id, fase_id, datum, starttijd, veld_id, thuis_team_id, uit_team_id, status")
+    .eq("id", wedstrijdId)
+    .maybeSingle();
+  if (!w) return { fout: "Wedstrijd niet gevonden." };
+  const alle = await seizoenWedstrijden(supabase, w.fase_id);
+  const uitkomst = controleerVerplaatsing(w, doel, alle, naam);
+  if (!uitkomst.ok) return { fout: uitkomst.reden };
+  if (uitkomst.ruilMet) {
+    const { error } = await supabase
+      .from("wedstrijd")
+      .update({ datum: w.datum, starttijd: w.starttijd, veld_id: w.veld_id })
+      .eq("id", uitkomst.ruilMet.id);
+    if (error) return { fout: foutmelding(error) };
+  }
+  const { error } = await supabase
+    .from("wedstrijd")
+    .update({ datum: doel.datum, starttijd: doel.starttijd, veld_id: doel.veldId })
+    .eq("id", w.id);
+  if (error) return { fout: foutmelding(error) };
+  return { ok: uitkomst.ruilMet ? "De wedstrijden zijn van plek geruild." : "De wedstrijd is verplaatst." };
+}
+
+/**
+ * Alle tijdslots tussen `van` en `tot` (uit de speelmomenten, plus plekken waar al een wedstrijd
+ * staat) en alle wedstrijden van het seizoen, om wedstrijden te verplaatsen.
+ */
+export async function avondSlots(supabase: Client, faseId: string, van: string, tot = van): Promise<{ slots: Doel[]; alle: PlanWedstrijd[] }> {
+  const { momenten, gepland } = await seizoenPlanning(supabase, faseId);
+  const uitMomenten = slots(momenten, van, tot);
+  const bestaand = gepland
+    .filter((w) => w.datum && w.datum >= van && w.datum <= tot && w.starttijd && w.veld_id)
+    .map((w) => ({ datum: w.datum!, starttijd: w.starttijd!.slice(0, 5), veldId: w.veld_id! }));
+  const uniek = new Map([...uitMomenten, ...bestaand].map((s) => [slotSleutel(s), s]));
+  const veldVolgorde = new Map(momenten.flatMap((m) => m.velden).map((v, i) => [v, i]));
+  return {
+    slots: [...uniek.values()].sort(
+      (a, b) =>
+        a.datum.localeCompare(b.datum) ||
+        a.starttijd.localeCompare(b.starttijd) ||
+        (veldVolgorde.get(a.veldId) ?? 99) - (veldVolgorde.get(b.veldId) ?? 99),
+    ),
+    alle: gepland,
+  };
 }

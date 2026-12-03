@@ -5,15 +5,30 @@ import { bouwStructuur } from "@/lib/sjabloon";
 import { controleerWedstrijden, leesDatum, leesTijd, leesWedstrijdenCsv } from "@/lib/wedstrijdcsv";
 
 describe("toernooisjablonen", () => {
-  it("alleen knockout: één knockoutfase, geen doorstroming", () => {
+  it("alleen knockout: één knockoutfase, geen doorstroming; zonder naam de naam van het onderdeel", () => {
     const { structuur } = bouwStructuur({ sjabloon: "knockout", poules: 0, knockouts: [{ naam: "Beker", van: 1, tot: 1 }] });
+    expect(structuur!.vorm).toBe("toernooi");
     expect(structuur!.fasen.map((f) => f.type)).toEqual(["knockout"]);
     expect(structuur!.fasen[0].brackets).toEqual(["Beker"]);
     expect(structuur!.doorstroom).toEqual([]);
+    const supercup = bouwStructuur({ sjabloon: "knockout", poules: 0, knockouts: [], standaardNaam: "Supercup" }).structuur!;
+    expect(supercup.fasen[0].brackets).toEqual(["Supercup"]);
+  });
+
+  it("competitie: klassen, x keer tegen elkaar, play-offs optioneel", () => {
+    const zonder = bouwStructuur({ sjabloon: "competitie", poules: ["1e klasse", " 2e klasse ", ""], keer: 2, knockouts: [] }).structuur!;
+    expect(zonder.vorm).toBe("competitie");
+    expect(zonder.fasen).toHaveLength(1);
+    expect(zonder.fasen[0]).toMatchObject({ type: "poule", poules: ["1e klasse", "2e klasse"], regelset: { keer_tegen_elkaar: 2 } });
+    const met = bouwStructuur({ sjabloon: "competitie", poules: ["A", "B"], knockouts: [{ naam: "Play-offs", van: 1, tot: 2 }] }).structuur!;
+    expect(met.fasen.map((f) => f.type)).toEqual(["poule", "knockout"]);
+    expect(met.doorstroom).toEqual([{ vanFase: 0, van: 1, tot: 2, naarFase: 1, naarBracket: 0 }]);
+    expect(bouwStructuur({ sjabloon: "competitie", poules: [], knockouts: [] }).fout).toMatch(/klasse/);
+    expect(bouwStructuur({ sjabloon: "competitie", poules: ["A", "a"], knockouts: [] }).fout).toMatch(/dezelfde naam/);
   });
 
   it("poules → knockout: poules A..D, top 2 per poule door", () => {
-    const { structuur } = bouwStructuur({ sjabloon: "poules_knockout", poules: 4, knockouts: [{ naam: "Beker", van: 1, tot: 2 }] });
+    const { structuur } = bouwStructuur({ sjabloon: "poules_knockouts", poules: 4, knockouts: [{ naam: "Beker", van: 1, tot: 2 }] });
     expect(structuur!.fasen[0]).toMatchObject({ type: "poule", ranglijst: "per_poule", poules: ["Poule A", "Poule B", "Poule C", "Poule D"] });
     expect(structuur!.doorstroom).toEqual([{ vanFase: 0, van: 1, tot: 2, naarFase: 1, naarBracket: 0 }]);
   });
@@ -37,8 +52,9 @@ describe("toernooisjablonen", () => {
     const ko = (van: number, tot: number, naam = `K${van}`) => ({ naam, van, tot });
     expect(bouwStructuur({ sjabloon: "handmatig_knockouts", poules: 0, knockouts: [ko(1, 16), ko(16, 32)] }).fout).toMatch(/overlappen/);
     expect(bouwStructuur({ sjabloon: "handmatig_knockouts", poules: 0, knockouts: [ko(1, 8, "A"), ko(9, 16, "a")] }).fout).toMatch(/dezelfde naam/);
-    expect(bouwStructuur({ sjabloon: "poules_knockouts", poules: 2, knockouts: [ko(1, 2)] }).fout).toMatch(/minstens twee/);
-    expect(bouwStructuur({ sjabloon: "poules_knockout", poules: 0, knockouts: [ko(1, 2)] }).fout).toMatch(/poules/);
+    expect(bouwStructuur({ sjabloon: "poules_knockouts", poules: 1, knockouts: [ko(1, 1)] }).fout).toMatch(/minstens twee/);
+    expect(bouwStructuur({ sjabloon: "poules_knockouts", poules: 0, knockouts: [ko(1, 2)] }).fout).toMatch(/poule/);
+    expect(bouwStructuur({ sjabloon: "handmatig_knockouts", poules: 0, knockouts: [] }).fout).toMatch(/minstens één knockout/);
     expect(bouwStructuur({ sjabloon: "handmatig_knockouts", poules: 0, knockouts: [ko(3, 2)] }).fout).toMatch(/geldige posities/);
   });
 });

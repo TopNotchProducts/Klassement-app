@@ -61,21 +61,6 @@ export default async function Spelers({ params, searchParams }: PageProps<"/[org
       )}
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-4">
-          <Kaart>
-            <Toevoegen label="Speler toevoegen" open={groepen.length === 0}>
-              <form action={maakSpeler} className="flex flex-col gap-3">
-                <ActieVelden {...av} />
-                <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
-                  <Invoer label="Naam" name="naam" required />
-                  <Invoer label="Rugnummer" name="rugnummer" inputMode="numeric" />
-                </div>
-                {teamKeuze()}
-                <Vinkje label="Toestemming voor foto's" name="foto_toestemming" />
-                <Knop className="sm:self-start">Toevoegen</Knop>
-              </form>
-            </Toevoegen>
-            <p className="text-sm text-zinc-600">Veel spelers tegelijk? Gebruik “Importeren uit Excel/CSV” bovenaan.</p>
-          </Kaart>
           {groepen.map((g) => (
             <Kaart key={g.id || "zonder"} titel={`${g.naam} (${g.spelers.length})`}>
               <ul className="flex flex-col divide-y divide-zinc-100">
@@ -110,6 +95,21 @@ export default async function Spelers({ params, searchParams }: PageProps<"/[org
               </ul>
             </Kaart>
           ))}
+          <Kaart>
+            <Toevoegen label="Speler toevoegen" open={groepen.length === 0}>
+              <form action={maakSpeler} className="flex flex-col gap-3">
+                <ActieVelden {...av} />
+                <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
+                  <Invoer label="Naam" name="naam" required />
+                  <Invoer label="Rugnummer" name="rugnummer" inputMode="numeric" />
+                </div>
+                {teamKeuze()}
+                <Vinkje label="Toestemming voor foto's" name="foto_toestemming" />
+                <Knop className="sm:self-start">Toevoegen</Knop>
+              </form>
+            </Toevoegen>
+            <p className="text-sm text-zinc-600">Veel spelers tegelijk? Gebruik “Importeren uit Excel/CSV” bovenaan.</p>
+          </Kaart>
         </div>
       </div>
     </>

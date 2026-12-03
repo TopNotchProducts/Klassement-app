@@ -24,6 +24,22 @@ export function Kaart({ titel, children, className = "" }: { titel?: ReactNode; 
   );
 }
 
+/** Een kaart die dichtgeklapt staat als `dicht` (bijvoorbeeld "Opnieuw genereren" als er al een programma is). */
+export function KlapKaart({ titel, dicht, children, className = "" }: { titel: string; dicht: boolean; children: ReactNode; className?: string }) {
+  if (!dicht) return <Kaart titel={titel} className={className}>{children}</Kaart>;
+  return (
+    <Kaart className={className}>
+      <details>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-lg font-semibold text-zinc-900">
+          {titel}
+          <span className="text-sm font-normal text-zinc-500">openen</span>
+        </summary>
+        <div className="mt-2">{children}</div>
+      </details>
+    </Kaart>
+  );
+}
+
 const knopStijl = {
   primair: "bg-[var(--merk)] text-white hover:opacity-90",
   secundair: "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50",
@@ -154,11 +170,11 @@ export function VerwijderKnop({
 
 /**
  * Vast patroon om iets toe te voegen: “+ Klasse toevoegen” klapt het formulier open.
- * Staat altijd bovenaan wat het aanvult; open als er nog niets is.
+ * Staat altijd onder wat het aanvult; open als er nog niets is.
  */
 export function Toevoegen({ label, open = false, children }: { label: string; open?: boolean; children: ReactNode }) {
   return (
-    <details className="mb-3" open={open}>
+    <details className="mt-3" open={open}>
       <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium text-[var(--merk)]">
         <span aria-hidden className="inline-flex size-6 items-center justify-center rounded-full border border-current text-base leading-none">
           +

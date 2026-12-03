@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planKnockout } from "@/lib/knockout";
-import { lootWedstrijden, vasteKans } from "@/lib/loting";
-import { plan } from "@/lib/roundrobin";
-import { bouwStructuur } from "@/lib/sjabloon";
+import { lootWedstrijden, lotingVerslag, vasteKans } from "@/lib/loting";
+import { plan, roundRobin } from "@/lib/roundrobin";
 
 const teams = (n: number) => Array.from({ length: n }, (_, i) => `t${String(i + 1).padStart(2, "0")}`);
 const sleutel = (a: string, b: string) => [a, b].sort().join("|");
@@ -95,12 +94,57 @@ describe("knockoutrondes inplannen", () => {
   });
 });
 
-describe("sjabloon: één wedstrijd", () => {
-  it("geeft één knockoutfase met één bracket en zonder doorstroming", () => {
-    const { structuur } = bouwStructuur({ sjabloon: "losse_wedstrijd", poules: 0, knockouts: [{ naam: "Supercup", van: 1, tot: 2 }] });
-    expect(structuur?.losseWedstrijd).toBe(true);
-    expect(structuur?.fasen).toHaveLength(1);
-    expect(structuur?.fasen[0].brackets).toEqual(["Supercup"]);
-    expect(structuur?.doorstroom).toEqual([]);
+describe("loting met klassen", () => {
+  // 35 teams in 4 klassen van 9, 9, 9 en 8 (zoals bij WAC).
+  const lijst = teams(35);
+  const klasse = new Map(lijst.map((t, i) => [t, i < 9 ? "A" : i < 18 ? "B" : i < 27 ? "C" : "D"]));
+
+  it("niet uit de eigen klasse", () => {
+    for (const zaad of [1, 2, 3]) {
+      const paringen = lootWedstrijden(lijst, 3, { kans: vasteKans(zaad), klasse, modus: "andere_klasse" });
+      expect(paringen).toHaveLength(52);
+      expect(paringen.every((p) => klasse.get(p.thuis) !== klasse.get(p.uit))).toBe(true);
+    }
+  });
+
+  it("één tegenstander uit elke andere klasse; afwijkingen alleen waar het niet opgaat", () => {
+    for (const zaad of [1, 2, 3, 42]) {
+      const paringen = lootWedstrijden(lijst, 3, { kans: vasteKans(zaad), klasse, modus: "elke_andere_klasse" });
+      expect(paringen).toHaveLength(52);
+      expect(paringen.every((p) => klasse.get(p.thuis) !== klasse.get(p.uit))).toBe(true);
+      expect(new Set(paringen.map((p) => sleutel(p.thuis, p.uit))).size).toBe(52);
+      // Wie twee keer tegen dezelfde klasse speelt: alleen door de kleinere klasse D (8 teams).
+      const verslag = lotingVerslag(paringen, lijst, 3, (t) => t, klasse, "elke_andere_klasse");
+      const dubbel = lijst.filter((t) => {
+        const ks = paringen.filter((p) => p.thuis === t || p.uit === t).map((p) => klasse.get(p.thuis === t ? p.uit : p.thuis));
+        return new Set(ks).size !== ks.length;
+      });
+      expect(dubbel.length).toBeLessThanOrEqual(2);
+      expect(verslag.length).toBeGreaterThanOrEqual(1); // één team speelt er één minder
+    }
+  });
+
+  it("gelijke klassen: precies één uit elke andere klasse, geen meldingen", () => {
+    const zestien = teams(16);
+    const k = new Map(zestien.map((t, i) => [t, "ABCD"[i % 4]]));
+    const paringen = lootWedstrijden(zestien, 3, { kans: vasteKans(9), klasse: k, modus: "elke_andere_klasse" });
+    expect(paringen).toHaveLength(24);
+    expect(lotingVerslag(paringen, zestien, 3, (t) => t, k, "elke_andere_klasse")).toEqual([]);
+  });
+});
+
+describe("eerlijke tijden", () => {
+  it("vroeg en laat worden over het seizoen verdeeld", () => {
+    const lijst = teams(8);
+    const wedstrijden = roundRobin(lijst, 2).map((p, i) => ({ ...p, sleutel: String(i) }));
+    const datums = Array.from({ length: 14 }, (_, i) => `2027-${String(1 + Math.floor(i / 4)).padStart(2, "0")}-${String(1 + (i % 4) * 7).padStart(2, "0")}`);
+    const slots = datums.flatMap((datum) => ["19:00", "20:00", "21:00", "22:00"].map((starttijd) => ({ datum, starttijd, veldId: "v1" })));
+    const { gepland, nietGepland } = plan(wedstrijden, slots);
+    expect(nietGepland).toHaveLength(0);
+    const vroeg = new Map(lijst.map((t) => [t, 0]));
+    for (const w of gepland) if (w.starttijd === "19:00") for (const t of [w.thuis, w.uit]) vroeg.set(t, vroeg.get(t)! + 1);
+    const aantallen = [...vroeg.values()];
+    // 14 avonden, 7 keer per team "19:00"-kans van 1 op 4: niemand ver boven of onder het gemiddelde.
+    expect(Math.max(...aantallen) - Math.min(...aantallen)).toBeLessThanOrEqual(2);
   });
 });

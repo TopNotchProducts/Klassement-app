@@ -29,8 +29,14 @@ export const datumTekst = (d: string) =>
     timeZone: "Europe/Amsterdam",
   });
 
+/** "Zaterdag 31 januari": datumTekst met een hoofdletter, voor een kop of los. */
+export const datumKop = (d: string) => {
+  const t = datumTekst(d);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
 /** De naam van een fase zoals de beheerder die ziet. */
 export function faseNaam(onderdeel: { naam: string; vorm: string }, fase: { type: FaseType }, aantalFasen: number): string {
-  if (onderdeel.vorm === "competitie" || aantalFasen === 1) return onderdeel.naam;
+  if (aantalFasen === 1 || (onderdeel.vorm === "competitie" && fase.type === "poule")) return onderdeel.naam;
   return `${onderdeel.naam} · ${FASE_TEKST[fase.type]}`;
 }

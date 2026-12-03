@@ -1,28 +1,25 @@
-// Toernooisjablonen: wat de beheerder kiest → welke fasen, poules, brackets en
-// doorstroomregels er komen. Puur; de server action zet het in de database.
+// Sjablonen voor een onderdeel (competitie, beker, supercup …): wat de beheerder kiest → welke
+// fasen, poules, brackets en doorstroomregels er komen. Puur; de server action zet het in de database.
 import type { Regelset } from "./regelset";
 
 export const SJABLONEN = {
-  losse_wedstrijd: {
-    titel: "Eén wedstrijd",
-    uitleg: "Bijvoorbeeld een supercup: kampioen tegen bekerwinnaar. Telt niet mee in een ranglijst; de teams kies je zelf.",
+  competitie: {
+    titel: "Competitie",
+    uitleg:
+      "Iedereen speelt tegen iedereen in de eigen klasse, één of meer keer. Wil je daarna play-offs, vul dan hieronder een of meer knockouts in.",
+  },
+  poules_knockouts: {
+    titel: "Poules → knockout",
+    uitleg: "Eerst poules; daarna gaan de besten door naar een afvalschema, of bijvoorbeeld 1–2 naar de A- en 3–4 naar de B-knockout.",
+  },
+  handmatig_knockouts: {
+    titel: "Losse wedstrijden → ranglijst → knockout",
+    uitleg:
+      "De wedstrijden worden geloot of ingevoerd. Alle teams komen in één ranglijst; daarna gaan de plaatsen door naar een of meer afvalschema's.",
   },
   knockout: {
     titel: "Alleen knockout",
-    uitleg: "Eén afvalschema. Je kiest zelf welke teams meedoen en in welke volgorde (seeding).",
-  },
-  poules_knockout: {
-    titel: "Poules → knockout",
-    uitleg: "Eerst poules waarin iedereen tegen iedereen speelt, daarna gaan de besten door naar één afvalschema.",
-  },
-  poules_knockouts: {
-    titel: "Poules → meerdere knockouts",
-    uitleg: "Eerst poules; daarna bijvoorbeeld de nummers 1 en 2 naar de A-knockout en 3 en 4 naar de B-knockout.",
-  },
-  handmatig_knockouts: {
-    titel: "Losse wedstrijden → ranglijst → knockouts",
-    uitleg:
-      "Je voert zelf de wedstrijden in (of importeert ze). Alle teams komen in één ranglijst; daarna gaan de posities door naar een of meer afvalschema's.",
+    uitleg: "Eén afvalschema; je kiest zelf de teams en de volgorde. Ook voor één wedstrijd zoals een supercup: kies dan twee teams.",
   },
 } as const;
 export type Sjabloon = keyof typeof SJABLONEN;
@@ -36,9 +33,13 @@ export interface KnockoutKeuze {
 
 export interface SjabloonKeuze {
   sjabloon: Sjabloon;
-  /** Aantal poules (sjablonen met poules). */
-  poules: number;
+  /** Namen van de klassen/poules, of een aantal (dan Poule A, B, …). */
+  poules: string[] | number;
+  /** Poulefase: hoe vaak speelt elk team tegen elk ander team. */
+  keer?: number;
   knockouts: KnockoutKeuze[];
+  /** Naam voor de knockout bij "Alleen knockout" als er geen naam is ingevuld. */
+  standaardNaam?: string;
 }
 
 export interface StructuurFase {
@@ -50,9 +51,9 @@ export interface StructuurFase {
 }
 
 export interface Structuur {
+  /** competitie: de poules heten klassen en de stand is de competitiestand. */
+  vorm: "competitie" | "toernooi";
   fasen: StructuurFase[];
-  /** Eén losse wedstrijd (in de enige bracket) direct aanmaken, met de teams nog open. */
-  losseWedstrijd?: boolean;
   /** Doorstroomregels: van fase (index) → bracket (index in de knockoutfase). */
   doorstroom: { vanFase: number; van: number; tot: number; naarFase: number; naarBracket: number }[];
 }
@@ -60,30 +61,33 @@ export interface Structuur {
 const POULENAMEN = "ABCDEFGHIJKLMNOP";
 
 export function bouwStructuur(keuze: SjabloonKeuze): { structuur?: Structuur; fout?: string } {
-  const knockouts = keuze.knockouts.filter((k) => k.naam.trim() !== "").map((k) => ({ ...k, naam: k.naam.trim() }));
-  if (keuze.sjabloon === "losse_wedstrijd") {
-    return {
-      structuur: {
-        fasen: [{ type: "knockout", ranglijst: "per_poule", regelset: { bij_gelijk: "strafschoppen" }, poules: [], brackets: [knockouts[0]?.naam ?? "Wedstrijd"] }],
-        doorstroom: [],
-        losseWedstrijd: true,
-      },
-    };
-  }
-  const metPoules = keuze.sjabloon === "poules_knockout" || keuze.sjabloon === "poules_knockouts";
+  let knockouts = keuze.knockouts.filter((k) => k.naam.trim() !== "").map((k) => ({ ...k, naam: k.naam.trim() }));
+  const metPoules = keuze.sjabloon === "competitie" || keuze.sjabloon === "poules_knockouts";
+  const vorm = keuze.sjabloon === "competitie" ? "competitie" : "toernooi";
 
-  if (knockouts.length === 0) return { fout: "Geef de knockout een naam." };
+  if (keuze.sjabloon === "knockout") {
+    knockouts = knockouts.slice(0, 1);
+    if (knockouts.length === 0) knockouts = [{ naam: keuze.standaardNaam?.trim() || "Knockout", van: 1, tot: 2 }];
+  }
+  if (keuze.sjabloon !== "competitie" && knockouts.length === 0) {
+    return { fout: "Vul minstens één knockout in: een naam en welke plaatsen erheen gaan." };
+  }
   if (new Set(knockouts.map((k) => k.naam.toLowerCase())).size !== knockouts.length) {
     return { fout: "Twee knockouts hebben dezelfde naam." };
   }
-  if (keuze.sjabloon === "knockout" || keuze.sjabloon === "poules_knockout") {
-    if (knockouts.length > 1) return { fout: "Bij dit sjabloon hoort één knockout. Kies “meerdere knockouts” voor meer." };
-  }
-  if (keuze.sjabloon === "poules_knockouts" && knockouts.length < 2) {
-    return { fout: "Geef minstens twee knockouts op, bijvoorbeeld A en B." };
-  }
-  if (metPoules && (!Number.isInteger(keuze.poules) || keuze.poules < 1 || keuze.poules > POULENAMEN.length)) {
-    return { fout: `Kies tussen 1 en ${POULENAMEN.length} poules.` };
+
+  let poules: string[] = [];
+  if (metPoules) {
+    poules =
+      typeof keuze.poules === "number"
+        ? Number.isInteger(keuze.poules) && keuze.poules >= 1 && keuze.poules <= POULENAMEN.length
+          ? Array.from({ length: keuze.poules }, (_, i) => `Poule ${POULENAMEN[i]}`)
+          : []
+        : keuze.poules.map((p) => p.trim()).filter(Boolean);
+    const soort = vorm === "competitie" ? "klasse" : "poule";
+    if (poules.length === 0) return { fout: `Vul minstens één ${soort} in.` };
+    if (poules.length > POULENAMEN.length) return { fout: `Hooguit ${POULENAMEN.length} ${soort}n.` };
+    if (new Set(poules.map((p) => p.toLowerCase())).size !== poules.length) return { fout: `Twee ${soort}n hebben dezelfde naam.` };
   }
 
   const knockoutFase: StructuurFase = {
@@ -93,7 +97,7 @@ export function bouwStructuur(keuze: SjabloonKeuze): { structuur?: Structuur; fo
     poules: [],
     brackets: knockouts.map((k) => k.naam),
   };
-  if (keuze.sjabloon === "knockout") return { structuur: { fasen: [knockoutFase], doorstroom: [] } };
+  if (keuze.sjabloon === "knockout") return { structuur: { vorm, fasen: [knockoutFase], doorstroom: [] } };
 
   // Posities: geheel, oplopend, zonder overlap.
   const gesorteerd = [...knockouts].sort((a, b) => a.van - b.van);
@@ -108,18 +112,13 @@ export function bouwStructuur(keuze: SjabloonKeuze): { structuur?: Structuur; fo
       return { fout: `De posities van ${gesorteerd[i - 1].naam} en ${gesorteerd[i].naam} overlappen.` };
     }
   }
-  if (metPoules && knockouts.some((k) => (k.tot - k.van + 1) * keuze.poules < 2)) {
+  if (metPoules && knockouts.some((k) => (k.tot - k.van + 1) * poules.length < 2)) {
     return { fout: "Er moeten minstens twee teams per knockout doorgaan." };
   }
 
+  const keer = Number.isInteger(keuze.keer) && keuze.keer! >= 1 && keuze.keer! <= 4 ? keuze.keer! : 1;
   const eerste: StructuurFase = metPoules
-    ? {
-        type: "poule",
-        ranglijst: "per_poule",
-        regelset: {},
-        poules: Array.from({ length: keuze.poules }, (_, i) => `Poule ${POULENAMEN[i]}`),
-        brackets: [],
-      }
+    ? { type: "poule", ranglijst: "per_poule", regelset: keer > 1 ? { keer_tegen_elkaar: keer } : {}, poules, brackets: [] }
     : {
         type: "handmatig",
         ranglijst: "totaal",
@@ -130,7 +129,8 @@ export function bouwStructuur(keuze: SjabloonKeuze): { structuur?: Structuur; fo
       };
   return {
     structuur: {
-      fasen: [eerste, knockoutFase],
+      vorm,
+      fasen: knockouts.length ? [eerste, knockoutFase] : [eerste],
       doorstroom: knockouts.map((k, i) => ({ vanFase: 0, van: k.van, tot: k.tot, naarFase: 1, naarBracket: i })),
     },
   };

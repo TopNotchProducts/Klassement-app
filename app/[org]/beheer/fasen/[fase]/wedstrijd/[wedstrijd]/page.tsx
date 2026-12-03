@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { datumTekst } from "@/lib/fase";
+import { datumKop } from "@/lib/fase";
 import { eerste } from "@/lib/stand";
-import { ActieVelden, Invoer, Kaart, Keuze, Knop, Melding, PaginaKop, VerwijderKnop } from "@/components/ui";
-import { verwijderWedstrijd, wijzigWedstrijd } from "../../../acties";
+import { avondSlots } from "@/lib/programma";
+import { controleerVerplaatsing } from "@/lib/verplaatsen";
+import { ActieVelden, Invoer, Kaart, Keuze, Knop, Leeg, Melding, PaginaKop, VerwijderKnop } from "@/components/ui";
+import { verplaats, verwijderWedstrijd, wijzigWedstrijd } from "../../../acties";
 import { laadFase, laadVelden } from "../../kop";
 import { knockoutNamen, StatusLabel, WEDSTRIJD_VELDEN, type Wedstrijd } from "../../wedstrijden";
 
@@ -39,6 +41,22 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
   const gespeeld = !["concept", "gepland", "uitgesteld"].includes(w.status);
   const teamsKiezen = !gespeeld && fase.type !== "poule";
   const u = eerste(w.wedstrijd_uitslag);
+  const verplaatsbaar = ["concept", "gepland", "uitgesteld"].includes(w.status);
+  const naamVan = (id: string | null) => (id ? teamNaam.get(id) ?? "?" : null);
+
+  // Verplaatsen: de tijdslots van de gekozen avond (standaard de huidige), met wat er staat.
+  const avond = (typeof zoek.avond === "string" && /^\d{4}-\d{2}-\d{2}$/.test(zoek.avond) ? zoek.avond : null) ?? w.datum;
+  const veldNaam = new Map(velden.map((v) => [v.id, v.naam]));
+  const keuzes =
+    verplaatsbaar && avond
+      ? await avondSlots(supabase, faseId, avond).then(({ slots, alle }) =>
+          slots.map((slot) => {
+            const uitkomst = controleerVerplaatsing(w, slot, alle, (t) => teamNaam.get(t) ?? "?");
+            const bezet = alle.find((x) => x.datum === slot.datum && x.starttijd?.slice(0, 5) === slot.starttijd && x.veld_id === slot.veldId);
+            return { slot, uitkomst, bezet, hier: bezet?.id === w.id };
+          }),
+        )
+      : [];
 
   return (
     <>
@@ -50,13 +68,55 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
         uitleg={
           <>
             <StatusLabel status={w.status} />{" "}
-            {w.datum ? <span className="capitalize">{datumTekst(w.datum)}</span> : "Nog geen datum"}
+            {w.datum ? datumKop(w.datum) : "Nog geen datum"}
             {u && gespeeld && ` · uitslag ${u.score_thuis}–${u.score_uit}`}
           </>
         }
       />
       <Melding zoek={zoek} />
-      <Kaart>
+      {verplaatsbaar && (
+        <Kaart titel="Verplaatsen" className="mb-4">
+          <form method="get" className="mb-3 flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <Invoer label="Avond" name="avond" type="date" defaultValue={avond ?? ""} required />
+            </div>
+            <Knop soort="secundair">Tijden tonen</Knop>
+          </form>
+          {avond && keuzes.length === 0 ? (
+            <Leeg>Op deze avond zijn geen speelmomenten. Kies een andere avond, of vul hieronder zelf een tijd en veld in.</Leeg>
+          ) : (
+            <ul className="flex flex-col divide-y divide-zinc-100 border-y border-zinc-100">
+              {keuzes.map(({ slot, uitkomst, bezet, hier }) => (
+                <li key={`${slot.starttijd}|${slot.veldId}`} className="flex min-h-12 items-center gap-3 py-1.5">
+                  <span className="w-12 shrink-0 tabular-nums text-zinc-500">{slot.starttijd}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm text-zinc-500">{veldNaam.get(slot.veldId) ?? "?"}</span>
+                    {hier ? (
+                      <span className="font-medium">Hier staat deze wedstrijd nu</span>
+                    ) : bezet ? (
+                      <span>
+                        <span className="block sm:inline">{naamVan(bezet.thuis_team_id) ?? "?"}</span>
+                        <span className="hidden text-zinc-400 sm:inline"> – </span>
+                        <span className="block sm:inline">{naamVan(bezet.uit_team_id) ?? "?"}</span>
+                      </span>
+                    ) : (
+                      <span className="text-zinc-500">vrij</span>
+                    )}
+                    {!uitkomst.ok && !hier && <span className="block text-sm text-zinc-500">{uitkomst.reden}</span>}
+                  </span>
+                  {uitkomst.ok && (
+                    <form action={verplaats}>
+                      <ActieVelden {...av} id={w.id} slot={`${slot.datum}|${slot.starttijd}|${slot.veldId}`} />
+                      <Knop soort="secundair">{bezet ? "Ruilen" : "Hierheen"}</Knop>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Kaart>
+      )}
+      <Kaart titel={verplaatsbaar ? "Aanpassen" : undefined}>
         <form action={wijzigWedstrijd} className="flex flex-col gap-4">
           <ActieVelden {...av} id={w.id} />
           {teamsKiezen && (

@@ -36,6 +36,7 @@ export function rondeNaam(ronde: number, aantalRondes: number): string {
   if (vanAchter === 1) return "Halve finale";
   if (vanAchter === 2) return "Kwartfinale";
   if (vanAchter === 3) return "Achtste finale";
+  if (vanAchter === 4) return "Zestiende finale";
   return `Ronde ${ronde}`;
 }
 

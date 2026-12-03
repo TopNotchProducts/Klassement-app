@@ -43,7 +43,6 @@ function Tabel({ groep, gemiddeld, grenzen }: { groep: StandGroep; gemiddeld: bo
               <td className="py-2 pr-2">
                 <span className="font-medium">{r.naam}</span>
                 {r.correctie !== 0 && <span className="ml-1 text-xs text-red-700">({r.correctie > 0 ? "+" : ""}{r.correctie} pnt correctie)</span>}
-                {r.beslistDoor && r.gespeeld > 0 && <span className="block text-xs text-zinc-500">gelijk op punten{gemiddeld ? " per wedstrijd" : ""}, beslist op {TIEBREAKER_TEKST[r.beslistDoor]}</span>}
                 {r.onbeslist && r.gespeeld > 0 && <span className="block text-xs text-amber-700">staat helemaal gelijk: loting nodig</span>}
               </td>
               {kolommen.map((k) => (

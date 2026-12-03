@@ -23,13 +23,6 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
       <Melding zoek={zoek} />
       <div className="flex flex-col gap-4">
         <Kaart titel={aantal(teams?.length ?? 0, "team", "teams")}>
-          <Toevoegen label="Teams toevoegen" open={(teams ?? []).length === 0}>
-            <form action={maakTeams} className="flex flex-col gap-3">
-              <ActieVelden {...av} />
-              <Tekstvak label="Teamnamen" name="namen" required hulp="Eén team per regel. Je kunt ook een lijst plakken." />
-              <Knop className="sm:self-start">Toevoegen</Knop>
-            </form>
-          </Toevoegen>
           <ul className="flex flex-col divide-y divide-zinc-100">
             {(teams ?? []).map((t) => (
               <li key={t.id}>
@@ -54,6 +47,13 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
               </li>
             ))}
           </ul>
+          <Toevoegen label="Teams toevoegen" open={(teams ?? []).length === 0}>
+            <form action={maakTeams} className="flex flex-col gap-3">
+              <ActieVelden {...av} />
+              <Tekstvak label="Teamnamen" name="namen" required hulp="Eén team per regel. Je kunt ook een lijst plakken." />
+              <Knop className="sm:self-start">Toevoegen</Knop>
+            </form>
+          </Toevoegen>
         </Kaart>
       </div>
     </>
