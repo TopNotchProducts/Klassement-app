@@ -1,5 +1,5 @@
 import { vereisBeheerder } from "@/lib/auth";
-import { ActieVelden, Invoer, Kaart, Knop, Leeg, Melding, PaginaKop, Tekstvak, VerwijderKnop, Vinkje } from "@/components/ui";
+import { ActieVelden, Bewerkbaar, Invoer, Kaart, Knop, Melding, PaginaKop, Tekstvak, Toevoegen, VerwijderKnop, Vinkje } from "@/components/ui";
 import { aantal } from "@/lib/tekst";
 import { maakTeams, verwijderTeam, wijzigTeam } from "./acties";
 
@@ -21,18 +21,20 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
         uitleg="Een team blijft over de seizoenen heen hetzelfde, ook als de naam verandert. In welke klasse een team speelt, stel je per seizoen in."
       />
       <Melding zoek={zoek} />
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="flex flex-col gap-4">
         <Kaart titel={aantal(teams?.length ?? 0, "team", "teams")}>
-          {(teams ?? []).length === 0 && <Leeg>Nog geen teams.</Leeg>}
+          <Toevoegen label="Teams toevoegen" open={(teams ?? []).length === 0}>
+            <form action={maakTeams} className="flex flex-col gap-3">
+              <ActieVelden {...av} />
+              <Tekstvak label="Teamnamen" name="namen" required hulp="Eén team per regel. Je kunt ook een lijst plakken." />
+              <Knop className="sm:self-start">Toevoegen</Knop>
+            </form>
+          </Toevoegen>
           <ul className="flex flex-col divide-y divide-zinc-100">
             {(teams ?? []).map((t) => (
               <li key={t.id}>
-                <details>
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2">
-                    <span className="font-medium">{t.naam}</span>
-                    <span className="text-sm text-zinc-500">wijzigen</span>
-                  </summary>
-                  <form action={wijzigTeam} className="flex flex-col gap-2 pb-3">
+                <Bewerkbaar naam={t.naam}>
+                  <form action={wijzigTeam} className="flex flex-col gap-2">
                     <ActieVelden {...av} id={t.id} />
                     <Invoer label="Naam" name="naam" defaultValue={t.naam} required />
                     <Vinkje
@@ -41,24 +43,17 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
                       defaultChecked={t.foto_toestemming}
                       hulp="Zonder toestemming tonen we de teamfoto niet."
                     />
-                    <Knop soort="secundair">Opslaan</Knop>
+                    <Knop soort="secundair" className="sm:self-start">
+                      Opslaan
+                    </Knop>
                   </form>
-                  <div className="pb-3">
-                    <VerwijderKnop actie={verwijderTeam} vraag={`${t.naam} verwijderen?`}>
-                      <ActieVelden {...av} id={t.id} />
-                    </VerwijderKnop>
-                  </div>
-                </details>
+                  <VerwijderKnop actie={verwijderTeam} vraag={`${t.naam} verwijderen?`}>
+                    <ActieVelden {...av} id={t.id} />
+                  </VerwijderKnop>
+                </Bewerkbaar>
               </li>
             ))}
           </ul>
-        </Kaart>
-        <Kaart titel="Teams toevoegen">
-          <form action={maakTeams} className="flex flex-col gap-3">
-            <ActieVelden {...av} />
-            <Tekstvak label="Teamnamen" name="namen" required hulp="Eén team per regel. Je kunt ook een lijst plakken." />
-            <Knop>Toevoegen</Knop>
-          </form>
         </Kaart>
       </div>
     </>

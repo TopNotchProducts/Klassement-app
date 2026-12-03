@@ -1,6 +1,6 @@
 import { vereisBeheerder } from "@/lib/auth";
 import { emailsVan } from "@/lib/gebruikers";
-import { ActieVelden, Invoer, Kaart, Keuze, Knop, Melding, PaginaKop, VerwijderKnop } from "@/components/ui";
+import { ActieVelden, Invoer, Kaart, Keuze, Knop, Melding, PaginaKop, Toevoegen, VerwijderKnop } from "@/components/ui";
 import { verwijderLid, voegLidToe } from "./acties";
 
 const ROLLEN = {
@@ -27,8 +27,22 @@ export default async function Leden({ params, searchParams }: PageProps<"/[org]/
     <>
       <PaginaKop titel="Leden" uitleg="Wie mag inloggen en wat mag die persoon? Iemand toevoegen stuurt geen mail; laat diegene inloggen via de inlogpagina." />
       <Melding zoek={zoek} />
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+      <div className="flex flex-col gap-4">
         <Kaart>
+          <Toevoegen label="Iemand toevoegen">
+            <form action={voegLidToe} className="flex flex-col gap-3">
+              <ActieVelden {...av} />
+              <Invoer label="E-mailadres" name="email" type="email" required />
+              <Keuze label="Rol" name="rol" defaultValue="scheidsrechter">
+                {Object.entries(ROLLEN).map(([waarde, label]) => (
+                  <option key={waarde} value={waarde}>
+                    {label}
+                  </option>
+                ))}
+              </Keuze>
+              <Knop className="sm:self-start">Toevoegen</Knop>
+            </form>
+          </Toevoegen>
           <ul className="flex flex-col divide-y divide-zinc-100">
             {gesorteerd.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -42,20 +56,6 @@ export default async function Leden({ params, searchParams }: PageProps<"/[org]/
               </li>
             ))}
           </ul>
-        </Kaart>
-        <Kaart titel="Iemand toevoegen">
-          <form action={voegLidToe} className="flex flex-col gap-3">
-            <ActieVelden {...av} />
-            <Invoer label="E-mailadres" name="email" type="email" required />
-            <Keuze label="Rol" name="rol" defaultValue="scheidsrechter">
-              {Object.entries(ROLLEN).map(([waarde, label]) => (
-                <option key={waarde} value={waarde}>
-                  {label}
-                </option>
-              ))}
-            </Keuze>
-            <Knop>Toevoegen</Knop>
-          </form>
         </Kaart>
       </div>
     </>

@@ -152,6 +152,43 @@ export function VerwijderKnop({
   );
 }
 
+/**
+ * Vast patroon om iets toe te voegen: “+ Klasse toevoegen” klapt het formulier open.
+ * Staat altijd bovenaan wat het aanvult; open als er nog niets is.
+ */
+export function Toevoegen({ label, open = false, children }: { label: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="mb-3" open={open}>
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium text-[var(--merk)]">
+        <span aria-hidden className="inline-flex size-6 items-center justify-center rounded-full border border-current text-base leading-none">
+          +
+        </span>
+        {label}
+      </summary>
+      <div className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3">{children}</div>
+    </details>
+  );
+}
+
+/**
+ * Vast patroon om een bestaand item te wijzigen: een regel met naam (en details);
+ * “wijzigen” klapt het formulier over de volle breedte open.
+ */
+export function Bewerkbaar({ naam, details, children }: { naam: ReactNode; details?: ReactNode; children: ReactNode }) {
+  return (
+    <details>
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3">
+        <span className="min-w-0">
+          <span className="font-medium">{naam}</span>
+          {details && <span className="ml-2 text-sm text-zinc-500">{details}</span>}
+        </span>
+        <span className="shrink-0 text-sm text-zinc-500">wijzigen</span>
+      </summary>
+      <div className="flex flex-col gap-2 pb-3">{children}</div>
+    </details>
+  );
+}
+
 export function Leeg({ children }: { children: ReactNode }) {
   return <p className="rounded-lg border border-dashed border-zinc-300 p-4 text-center text-zinc-500">{children}</p>;
 }

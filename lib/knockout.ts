@@ -89,3 +89,46 @@ export function bouwKnockout(teams: string[]): KnockoutWedstrijd[] {
   }
   return rondes.flat().filter((w) => !vervallen.has(w.sleutel));
 }
+
+export interface InTePlannenKnockout {
+  id: string;
+  ronde: number;
+  slot: number | null;
+}
+
+/**
+ * Knockoutrondes inplannen: per ronde een datum. Op die datum krijgen de wedstrijden de eerste
+ * vrije slots; een volgende ronde op dezelfde avond begint pas ná de laatste wedstrijd van de
+ * ronde ervoor (zo spelen halve finale en finale op één avond na elkaar). Is er op die datum geen
+ * plek, dan krijgt de wedstrijd alleen de datum.
+ */
+export function planKnockout(
+  wedstrijden: InTePlannenKnockout[],
+  datumPerRonde: Map<number, string>,
+  beschikbaar: { datum: string; starttijd: string; veldId: string }[],
+): { id: string; datum: string; starttijd: string | null; veldId: string | null }[] {
+  const gebruikt = new Set<string>();
+  const laatste = new Map<string, string>(); // datum → laatste starttijd van eerdere rondes
+  const uitkomst: { id: string; datum: string; starttijd: string | null; veldId: string | null }[] = [];
+  const rondes = [...new Set(wedstrijden.map((w) => w.ronde))].sort((a, b) => a - b);
+  for (const ronde of rondes) {
+    const datum = datumPerRonde.get(ronde);
+    if (!datum) continue;
+    const na = laatste.get(datum) ?? "";
+    const vrij = beschikbaar
+      .filter((s) => s.datum === datum && s.starttijd > na && !gebruikt.has(`${s.datum}|${s.starttijd}|${s.veldId}`))
+      .sort((a, b) => a.starttijd.localeCompare(b.starttijd));
+    const lijst = wedstrijden.filter((w) => w.ronde === ronde).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
+    let max = na;
+    lijst.forEach((w, i) => {
+      const s = vrij[i];
+      if (s) {
+        gebruikt.add(`${s.datum}|${s.starttijd}|${s.veldId}`);
+        if (s.starttijd > max) max = s.starttijd;
+      }
+      uitkomst.push({ id: w.id, datum, starttijd: s?.starttijd ?? null, veldId: s?.veldId ?? null });
+    });
+    laatste.set(datum, max);
+  }
+  return uitkomst;
+}

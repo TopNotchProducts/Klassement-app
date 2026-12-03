@@ -124,5 +124,13 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
   publiceren; Beker volgens sjabloon 4 met WAC-regels, import van de fixture, stand = v_bekerstand,
   doorstroming → Grote/Kleine beker; Supercup met byes en boom bewerken. Geen overloop op 360 px.
   Screenshots: `docs/screenshots/fase-3/`.
-- [ ] **Chokepoint 5: UX-akkoord van Bart op de toernooiconfiguratie** (screenshots) ← WACHT OP BART
+- [x] UX-feedback Bart (2026-12-03) verwerkt: vast toevoegen/wijzigen-patroon (`Toevoegen`,
+  `Bewerkbaar`) in alle beheerschermen; programma compact per datum → per veld → tijden; eigen
+  bewerkpagina per wedstrijd (`/fasen/[id]/wedstrijd/[id]`); stand G, P eerst; doorstroming als
+  samenvatting; knockout als lijst per ronde op mobiel, boom op desktop; knockoutrondes inplannen
+  (halve finale + finale op één avond); loting voor de handmatige fase (`lib/loting.ts`, scope in
+  CLAUDE.md bijgewerkt); sjabloon "Eén wedstrijd" (supercup); "Alle teams doen mee". 260 tests groen,
+  e2e opnieuw, screenshots vervangen.
+- [ ] **Chokepoint 5: UX-akkoord van Bart op de toernooiconfiguratie** (nieuwe screenshots) ← WACHT OP BART
+  Open vraag: tiebreakernotitie onder elk team in de stand inkorten?
 - [ ] Daarna: stop voor de demo aan externe organisatoren.

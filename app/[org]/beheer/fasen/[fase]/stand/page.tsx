@@ -12,13 +12,13 @@ const getal = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).rep
 function Tabel({ groep, gemiddeld, grenzen }: { groep: StandGroep; gemiddeld: boolean; grenzen: Set<number> }) {
   const kolommen: { kop: string; titel: string; waarde: (r: Regel) => string; sterk?: boolean }[] = [
     { kop: "G", titel: "Gespeeld", waarde: (r) => String(r.gespeeld) },
+    { kop: "P", titel: "Punten", waarde: (r) => String(r.punten), sterk: !gemiddeld },
+    ...(gemiddeld ? [{ kop: "Gem.", titel: "Punten per wedstrijd", waarde: (r: Regel) => getal(r.gemiddelde), sterk: true }] : []),
     { kop: "W", titel: "Gewonnen", waarde: (r) => String(r.gewonnen) },
     { kop: "G", titel: "Gelijk", waarde: (r) => String(r.gelijk) },
     { kop: "V", titel: "Verloren", waarde: (r) => String(r.verloren) },
     { kop: "Doelp.", titel: "Doelpunten voor–tegen", waarde: (r) => `${r.voor}–${r.tegen}` },
     { kop: "+/−", titel: "Doelsaldo", waarde: (r) => (r.saldo > 0 ? `+${r.saldo}` : String(r.saldo)) },
-    { kop: "P", titel: "Punten", waarde: (r) => String(r.punten), sterk: !gemiddeld },
-    ...(gemiddeld ? [{ kop: "Gem.", titel: "Punten per wedstrijd", waarde: (r: Regel) => getal(r.gemiddelde), sterk: true }] : []),
   ];
   return (
     <div className="-mx-4 overflow-x-auto sm:-mx-5">
@@ -91,6 +91,18 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
     `bij gelijke stand beslist ${stand.regelset.tiebreakers.map((t) => TIEBREAKER_TEKST[t]).join(", dan ")}`,
   ].join("; ");
   const alleGespeeld = stand.groepen.some((g) => g.regels.some((r) => r.gespeeld > 0));
+  const perPoule = stand.groepen.length > 1;
+  // Wie na de laatste doorstroomplek komt, valt af.
+  const laatste = Math.max(0, ...doorstroom.map((d) => d.tot));
+  const grootste = Math.max(0, ...stand.groepen.map((g) => g.regels.length));
+  const afvallers =
+    doorstroom.length === 0 || grootste <= laatste
+      ? null
+      : perPoule
+        ? `Nr. ${laatste + 1} en lager van elke poule vallen af.`
+        : grootste === laatste + 1
+          ? `Nr. ${grootste} valt af.`
+          : `Nr. ${laatste + 1}–${grootste} vallen af.`;
 
   return (
     <>
@@ -151,41 +163,29 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
                   ? "Alle wedstrijden zijn gespeeld. Controleer wie waarheen gaat en bevestig."
                   : "Er is nog niet gespeeld."}
             </p>
-            <div className="mb-4 grid gap-4 sm:grid-cols-2">
+            <ul className="mb-4 flex flex-col gap-1">
               {uitkomst.map((u, i) => (
-                <div key={u.regel.id}>
-                  <h3 className="font-semibold">
-                    {u.regel.naar}{" "}
-                    <span className="font-normal text-zinc-500">
-                      ({stand.groepen.length > 1 ? `nr. ${u.regel.van}–${u.regel.tot} per poule` : `nr. ${u.regel.van}–${u.regel.tot}`},{" "}
-                      {aantal(u.teams.length, "team", "teams")})
-                    </span>
-                  </h3>
-                  {doorstroom[i].gevuld && <p className="text-sm text-amber-800">Heeft al een schema; dat wordt vervangen zolang er nog niet gespeeld is.</p>}
-                  <ol className="mt-1 text-sm">
-                    {u.teams.map((t, seed) => (
-                      <li key={t.teamId} className="flex justify-between gap-2 border-b border-zinc-100 py-1">
-                        <span>
-                          <span className="inline-block w-7 tabular-nums text-zinc-500">{seed + 1}.</span>
-                          {t.naam}
-                        </span>
-                        <span className="text-zinc-500">{t.herkomst}</span>
-                      </li>
-                    ))}
-                  </ol>
-                  {[...u.blokkades, ...u.waarschuwingen].map((p) => (
-                    <p key={p} className={`mt-2 rounded-lg px-3 py-2 text-sm ${u.blokkades.includes(p) ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>
-                      {p}
-                    </p>
-                  ))}
-                </div>
+                <li key={u.regel.id}>
+                  <span className="font-medium">
+                    Nr. {u.regel.van}–{u.regel.tot}
+                    {perPoule ? " van elke poule" : ""}
+                  </span>{" "}
+                  → {u.regel.naar} <span className="text-zinc-500">({aantal(u.teams.length, "team", "teams")})</span>
+                  {doorstroom[i].gevuld && <span className="block text-sm text-amber-800">Heeft al een schema; dat wordt vervangen zolang er nog niet gespeeld is.</span>}
+                </li>
               ))}
-            </div>
+              {afvallers && <li className="text-zinc-600">{afvallers}</li>}
+            </ul>
+            {uitkomst.flatMap((u) => [...u.blokkades.map((p) => ({ p, blok: true })), ...u.waarschuwingen.map((p) => ({ p, blok: false }))]).map(({ p, blok }) => (
+              <p key={p} className={`mb-2 rounded-lg px-3 py-2 text-sm ${blok ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>
+                {p}
+              </p>
+            ))}
             <form action={bevestigDoorstroming} className="flex flex-col gap-2">
               <ActieVelden {...av} fase_id={faseId} naar={volgende ? `/${org}/beheer/fasen/${volgende.id}` : terug} />
               {stand.open > 0 && <Vinkje name="toch" label="Toch doorgaan, ook al is nog niet alles gespeeld" />}
               <Knop className="sm:self-start" disabled={uitkomst.some((u) => u.blokkades.length > 0)}>
-                Doorstroming bevestigen en schema maken
+                Bevestigen en schema{doorstroom.length > 1 ? "'s" : ""} maken
               </Knop>
             </form>
           </Kaart>

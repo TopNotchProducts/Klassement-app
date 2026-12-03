@@ -3,6 +3,10 @@
 import type { Regelset } from "./regelset";
 
 export const SJABLONEN = {
+  losse_wedstrijd: {
+    titel: "Eén wedstrijd",
+    uitleg: "Bijvoorbeeld een supercup: kampioen tegen bekerwinnaar. Telt niet mee in een ranglijst; de teams kies je zelf.",
+  },
   knockout: {
     titel: "Alleen knockout",
     uitleg: "Eén afvalschema. Je kiest zelf welke teams meedoen en in welke volgorde (seeding).",
@@ -47,6 +51,8 @@ export interface StructuurFase {
 
 export interface Structuur {
   fasen: StructuurFase[];
+  /** Eén losse wedstrijd (in de enige bracket) direct aanmaken, met de teams nog open. */
+  losseWedstrijd?: boolean;
   /** Doorstroomregels: van fase (index) → bracket (index in de knockoutfase). */
   doorstroom: { vanFase: number; van: number; tot: number; naarFase: number; naarBracket: number }[];
 }
@@ -55,6 +61,15 @@ const POULENAMEN = "ABCDEFGHIJKLMNOP";
 
 export function bouwStructuur(keuze: SjabloonKeuze): { structuur?: Structuur; fout?: string } {
   const knockouts = keuze.knockouts.filter((k) => k.naam.trim() !== "").map((k) => ({ ...k, naam: k.naam.trim() }));
+  if (keuze.sjabloon === "losse_wedstrijd") {
+    return {
+      structuur: {
+        fasen: [{ type: "knockout", ranglijst: "per_poule", regelset: { bij_gelijk: "strafschoppen" }, poules: [], brackets: [knockouts[0]?.naam ?? "Wedstrijd"] }],
+        doorstroom: [],
+        losseWedstrijd: true,
+      },
+    };
+  }
   const metPoules = keuze.sjabloon === "poules_knockout" || keuze.sjabloon === "poules_knockouts";
 
   if (knockouts.length === 0) return { fout: "Geef de knockout een naam." };

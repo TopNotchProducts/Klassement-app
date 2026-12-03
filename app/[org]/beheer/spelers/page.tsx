@@ -1,5 +1,5 @@
 import { vereisBeheerder } from "@/lib/auth";
-import { ActieVelden, Invoer, Kaart, Keuze, Knop, KnopLink, Leeg, Melding, PaginaKop, VerwijderKnop, Vinkje } from "@/components/ui";
+import { ActieVelden, Invoer, Kaart, Keuze, Knop, KnopLink, Melding, PaginaKop, Toevoegen, VerwijderKnop, Vinkje } from "@/components/ui";
 import { maakSpeler, verwijderSpeler, wijzigSpeler } from "./acties";
 import { kiesSeizoen } from "./seizoen-keuze";
 
@@ -59,9 +59,23 @@ export default async function Spelers({ params, searchParams }: PageProps<"/[org
           <Knop soort="secundair">Tonen</Knop>
         </form>
       )}
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-4">
-          {groepen.length === 0 && <Leeg>Nog geen spelers.</Leeg>}
+          <Kaart>
+            <Toevoegen label="Speler toevoegen" open={groepen.length === 0}>
+              <form action={maakSpeler} className="flex flex-col gap-3">
+                <ActieVelden {...av} />
+                <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
+                  <Invoer label="Naam" name="naam" required />
+                  <Invoer label="Rugnummer" name="rugnummer" inputMode="numeric" />
+                </div>
+                {teamKeuze()}
+                <Vinkje label="Toestemming voor foto's" name="foto_toestemming" />
+                <Knop className="sm:self-start">Toevoegen</Knop>
+              </form>
+            </Toevoegen>
+            <p className="text-sm text-zinc-600">Veel spelers tegelijk? Gebruik “Importeren uit Excel/CSV” bovenaan.</p>
+          </Kaart>
           {groepen.map((g) => (
             <Kaart key={g.id || "zonder"} titel={`${g.naam} (${g.spelers.length})`}>
               <ul className="flex flex-col divide-y divide-zinc-100">
@@ -72,6 +86,7 @@ export default async function Spelers({ params, searchParams }: PageProps<"/[org
                         <span className="w-8 text-right tabular-nums text-zinc-500">{s.rugnummer ?? ""}</span>
                         <span className="flex-1 font-medium">{s.naam}</span>
                         {s.verborgen && <span className="rounded bg-zinc-100 px-2 text-xs text-zinc-600">verborgen</span>}
+                        <span className="text-sm text-zinc-500">wijzigen</span>
                       </summary>
                       <form action={wijzigSpeler} className="flex flex-col gap-2 pb-3">
                         <ActieVelden {...av} id={s.id} />
@@ -96,16 +111,6 @@ export default async function Spelers({ params, searchParams }: PageProps<"/[org
             </Kaart>
           ))}
         </div>
-        <Kaart titel="Speler toevoegen">
-          <form action={maakSpeler} className="flex flex-col gap-3">
-            <ActieVelden {...av} />
-            <Invoer label="Naam" name="naam" required />
-            <Invoer label="Rugnummer" name="rugnummer" inputMode="numeric" />
-            {teamKeuze()}
-            <Vinkje label="Toestemming voor foto's" name="foto_toestemming" />
-            <Knop>Toevoegen</Knop>
-          </form>
-        </Kaart>
       </div>
     </>
   );

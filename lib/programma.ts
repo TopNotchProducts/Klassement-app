@@ -4,7 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./supabase/database.types";
 import { bepaalDoorstroming } from "./doorstroming";
 import { foutmelding } from "./fouten";
-import { bouwKnockout } from "./knockout";
+import { bouwKnockout, planKnockout } from "./knockout";
+import { lootWedstrijden } from "./loting";
 import { plan, roundRobin, slots, slotSleutel, type Speelmoment, type TePlannen } from "./roundrobin";
 import type { Structuur } from "./sjabloon";
 import { laadStand } from "./stand";
@@ -54,11 +55,22 @@ export async function maakToernooi(supabase: Client, organisatieId: string, onde
           naar_bracket_id: bracketIds[d.naarFase][d.naarBracket],
         })),
       ),
+    () =>
+      structuur.losseWedstrijd
+        ? supabase.from("wedstrijd").insert({
+            organisatie_id: organisatieId,
+            fase_id: faseIds[0],
+            bracket_id: bracketIds[0][0],
+            ronde: 1,
+            slot: 1,
+            status: "concept" as const,
+          })
+        : Promise.resolve({ error: null }),
   ];
   for (const stap of stappen) {
     const { error } = await stap();
     if (error) {
-      // Opruimen: poules, brackets en doorstroomregels gaan mee met de fase (cascade).
+      // Opruimen: poules, brackets, doorstroomregels en wedstrijden gaan mee met de fase (cascade).
       await supabase.from("fase").delete().in("id", faseIds);
       return { fout: foutmelding(error) };
     }
@@ -77,7 +89,7 @@ async function seizoenPlanning(supabase: Client, faseId: string) {
   const faseIds = (onderdelen ?? []).flatMap((o) => o.fase.map((f) => f.id));
   const { data: gepland } = await supabase
     .from("wedstrijd")
-    .select("fase_id, status, datum, starttijd, veld_id")
+    .select("id, fase_id, status, datum, starttijd, veld_id")
     .in("fase_id", faseIds)
     .not("datum", "is", null);
   return { momenten: (momenten ?? []) as Speelmoment[], gepland: gepland ?? [] };
@@ -120,13 +132,33 @@ export async function genereerProgramma(
   }
   if (teNemen.length === 0) return { fout: "Deel eerst teams in: er zijn geen poules met minstens twee teams." };
 
-  const { momenten, gepland } = await seizoenPlanning(supabase, faseId);
-  const bezet = new Set(
-    gepland
-      .filter((w) => !(w.fase_id === faseId && w.status === "concept") && w.starttijd && w.veld_id)
-      .map((w) => slotSleutel({ datum: w.datum!, starttijd: w.starttijd!.slice(0, 5), veldId: w.veld_id! })),
-  );
-  const planning = plan(teNemen, slots(momenten, periode.van, periode.tot, bezet));
+  return schrijfConcept(supabase, organisatieId, faseId, teNemen, periode);
+}
+
+/**
+ * Plant wedstrijden over de vrije speelmomenten van het seizoen (`periode`, of geen datum als die
+ * ontbreekt) en vervangt het concept van de fase door deze wedstrijden.
+ */
+async function schrijfConcept(
+  supabase: Client,
+  organisatieId: string,
+  faseId: string,
+  teNemen: (TePlannen & { pouleId: string })[],
+  periode: { van: string; tot: string } | null,
+): Promise<Resultaat & { nietGepland?: number }> {
+  let planning: { gepland: (TePlannen & { datum: string; starttijd: string; veldId: string })[]; nietGepland: TePlannen[] } = {
+    gepland: [],
+    nietGepland: teNemen,
+  };
+  if (periode) {
+    const { momenten, gepland } = await seizoenPlanning(supabase, faseId);
+    const bezet = new Set(
+      gepland
+        .filter((w) => !(w.fase_id === faseId && w.status === "concept") && w.starttijd && w.veld_id)
+        .map((w) => slotSleutel({ datum: w.datum!, starttijd: w.starttijd!.slice(0, 5), veldId: w.veld_id! })),
+    );
+    planning = plan(teNemen, slots(momenten, periode.van, periode.tot, bezet));
+  }
   const pouleVan = new Map(teNemen.map((w) => [w.sleutel, w.pouleId]));
 
   const { error: weg } = await supabase.from("wedstrijd").delete().eq("fase_id", faseId).eq("status", "concept");
@@ -148,7 +180,79 @@ export async function genereerProgramma(
   }));
   const { error } = await supabase.from("wedstrijd").insert(rijen);
   if (error) return { fout: foutmelding(error) };
-  return { ok: `${rijen.length} wedstrijden aangemaakt als concept.`, nietGepland: planning.nietGepland.length };
+  return { ok: `${rijen.length} wedstrijden aangemaakt als concept.`, nietGepland: periode ? planning.nietGepland.length : 0 };
+}
+
+/**
+ * Loting voor een fase met losse wedstrijden: elk ingeschreven team krijgt `perTeam` willekeurige
+ * tegenstanders (nooit dubbel). Vervangt het concept; kan niet meer als er al gepubliceerd is.
+ */
+export async function lootProgramma(
+  supabase: Client,
+  organisatieId: string,
+  faseId: string,
+  opties: { perTeam: number; periode: { van: string; tot: string } | null; kans?: () => number },
+): Promise<Resultaat & { nietGepland?: number }> {
+  const { data: fase } = await supabase.from("fase").select("id, type, poule (id, inschrijving (team_id))").eq("id", faseId).single();
+  if (!fase || fase.type !== "handmatig") return { fout: "Loten kan alleen bij een fase met losse wedstrijden." };
+  const { count: gepubliceerd } = await supabase
+    .from("wedstrijd")
+    .select("id", { count: "exact", head: true })
+    .eq("fase_id", faseId)
+    .neq("status", "concept");
+  if ((gepubliceerd ?? 0) > 0) return { fout: "Er zijn al wedstrijden gepubliceerd. Voeg losse wedstrijden toe in plaats van opnieuw te loten." };
+  const poule = fase.poule[0];
+  const teams = (poule?.inschrijving ?? []).map((i) => i.team_id).sort();
+  if (!poule || teams.length < 2) return { fout: "Kies eerst bij Teams welke teams meedoen (minstens twee)." };
+  if (!Number.isInteger(opties.perTeam) || opties.perTeam < 1) return { fout: "Kies hoeveel wedstrijden elk team speelt." };
+  if (opties.perTeam > teams.length - 1) {
+    return { fout: `Met ${teams.length} teams kan elk team hooguit ${teams.length - 1} verschillende tegenstanders hebben.` };
+  }
+  const paringen = lootWedstrijden(teams, opties.perTeam, opties.kans);
+  return schrijfConcept(
+    supabase,
+    organisatieId,
+    faseId,
+    paringen.map((p, i) => ({ ...p, sleutel: String(i), pouleId: poule.id })),
+    opties.periode,
+  );
+}
+
+/** Rondes van een knockout inplannen: per ronde een datum; tijden en velden uit de speelmomenten. */
+export async function planKnockoutRondes(
+  supabase: Client,
+  bracketId: string,
+  datumPerRonde: Map<number, string>,
+): Promise<Resultaat & { zonderTijd?: number }> {
+  const { data: bracket } = await supabase.from("bracket").select("id, fase_id, naam").eq("id", bracketId).single();
+  if (!bracket) return { fout: "Knockout niet gevonden." };
+  const { data: wedstrijden } = await supabase.from("wedstrijd").select("id, ronde, slot, status").eq("bracket_id", bracketId);
+  const open = (wedstrijden ?? []).filter((w) => ["concept", "gepland", "uitgesteld"].includes(w.status));
+  if (open.length === 0) return { fout: "Er zijn geen wedstrijden meer om in te plannen." };
+
+  const { momenten, gepland } = await seizoenPlanning(supabase, bracket.fase_id);
+  const eigen = new Set(open.map((w) => w.id));
+  const bezet = new Set(
+    gepland
+      .filter((w) => w.starttijd && w.veld_id && !eigen.has(w.id))
+      .map((w) => slotSleutel({ datum: w.datum!, starttijd: w.starttijd!.slice(0, 5), veldId: w.veld_id! })),
+  );
+  const datums = [...datumPerRonde.values()].sort();
+  if (datums.length === 0) return { fout: "Kies voor minstens één ronde een datum." };
+  const beschikbaar = slots(momenten, datums[0], datums[datums.length - 1], bezet);
+  const plannen = planKnockout(
+    open.map((w) => ({ id: w.id, ronde: w.ronde ?? 1, slot: w.slot })),
+    datumPerRonde,
+    beschikbaar,
+  );
+  for (const p of plannen) {
+    const { error } = await supabase
+      .from("wedstrijd")
+      .update({ datum: p.datum, starttijd: p.starttijd, veld_id: p.veldId })
+      .eq("id", p.id);
+    if (error) return { fout: foutmelding(error) };
+  }
+  return { ok: `${bracket.naam}: ${plannen.length} wedstrijden ingepland.`, zonderTijd: plannen.filter((p) => !p.starttijd).length };
 }
 
 /** Een knockoutboom in een bracket zetten (teams in seedvolgorde). Vervangt een boom die nog niet begonnen is. */

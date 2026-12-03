@@ -26,6 +26,16 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
           Er zijn nog geen teams. <Link className="underline" href={`/${org}/beheer/teams`}>Voeg eerst teams toe</Link>.
         </Leeg>
       ) : (
+        <>
+        {enkel && indeling.size < (teams ?? []).length && (
+          <form action={deelKlassenIn} className="mb-4">
+            <ActieVelden org={org} terug={`/${org}/beheer/fasen/${faseId}/teams`} fase_id={faseId} />
+            {(teams ?? []).map((t) => (
+              <input key={t.id} type="hidden" name={`team:${t.id}`} value={fase.poules[0].id} />
+            ))}
+            <Knop soort="secundair">Alle {(teams ?? []).length} teams doen mee</Knop>
+          </form>
+        )}
         <form action={deelKlassenIn} className="flex flex-col gap-4">
           <ActieVelden org={org} terug={`/${org}/beheer/fasen/${faseId}/teams`} fase_id={faseId} />
           <Kaart>
@@ -59,6 +69,7 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
           </Kaart>
           <Knop className="sm:self-start">Opslaan</Knop>
         </form>
+        </>
       )}
     </>
   );

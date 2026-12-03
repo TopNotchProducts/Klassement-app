@@ -123,6 +123,9 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
   padsegment.
 - **Migraties:** `supabase/migrations/YYYYMMDDHHMMSS_beschrijving.sql`. Wijzig nooit een
   gedraaide migratie; voeg altijd een nieuwe toe.
+- **UI-patroon beheer:** toevoegen via “+ X toevoegen” (klapt het formulier open, bovenaan
+  wat het aanvult); wijzigen via een regel met “wijzigen” (formulier over de volle breedte).
+  Wedstrijden bewerk je op een eigen pagina, niet inline.
 - **Enums/types:** lowercase snake_case in de database. De weergavetekst komt uit het
   sportprofiel.
 
@@ -208,6 +211,7 @@ van meerdere organisaties.
 2. Poules → knockout
 3. Poules → meerdere knockouts (A/B)
 4. Handmatige wedstrijden → totaalranglijst → meerdere knockouts
+5. Eén losse wedstrijd (bijvoorbeeld de Supercup): teams kiest de beheerder zelf
 
 - **Knockout:**
   - Standaard seeding: 1–16, 8–9, 5–12, 4–13, 2–15, 7–10, 6–11, 3–14 (en het equivalent voor
@@ -223,8 +227,11 @@ van meerdere organisaties.
   - Spelers: CRUD, overschrijven, CSV-import, uitnodigingslink voor de aanvoerder.
   - **Round-robin-generator** voor poules, met verdeling over speelmomenten en velden →
     concept → handmatig schuiven → publiceren.
-  - **Handmatige fase:** snel invoerscherm en CSV-import, met waarschuwingen (geen blokkades)
-    bij dubbele tegenstanders of ongelijke aantallen.
+  - **Handmatige fase:** loting (n willekeurige tegenstanders per team, nooit dubbel), snel
+    invoerscherm en CSV-import, met waarschuwingen (geen blokkades) bij dubbele tegenstanders
+    of ongelijke aantallen.
+  - Knockoutrondes inplannen per datum; meerdere rondes op één avond mag (halve finale en
+    finale), de latere ronde start na de vorige.
   - Toernooi draaien: doorstroming bevestigen → knockout genereren.
   - **Wedstrijdbeheer:** afgelasten, uitstellen, staken (handmatige uitslag), corrigeren,
     puntenaftrek, schorsing.
@@ -240,7 +247,7 @@ van meerdere organisaties.
   - Mobile-first, zonder login.
 
 ### Expliciet buiten scope v1
-Digitale spelersaanmelding en spelerspas (v2, hoge prioriteit) · loting-hulp en potindeling ·
+Digitale spelersaanmelding en spelerspas (v2, hoge prioriteit) · potindeling ·
 dubbele knockout · embed-widget · subdomeinen en eigen domeinen · andere sporten ·
 self-signup en betalingen · automatische schorsingen · dashboards en grafieken · notificaties ·
 offline-invoer · eendaagse eventfeatures.

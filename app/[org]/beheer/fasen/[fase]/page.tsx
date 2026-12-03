@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { rondeNaam } from "@/lib/knockout";
 import { aantal } from "@/lib/tekst";
-import { ActieVelden, Invoer, Kaart, Keuze, Knop, KnopLink, Leeg } from "@/components/ui";
-import { genereer, maakBoom, voegWedstrijdToe } from "../acties";
-import { FaseKop, laadFase } from "./kop";
+import { ActieVelden, Invoer, Kaart, Keuze, Knop, Leeg, Toevoegen } from "@/components/ui";
+import { genereer, loot, maakBoom, planKnockout, voegWedstrijdToe } from "../acties";
+import { FaseKop, laadFase, laadVelden } from "./kop";
 import { Boom, ConceptBalk, WEDSTRIJD_VELDEN, WedstrijdLijst, type Wedstrijd } from "./wedstrijden";
 
 /** Programma van een fase: genereren (poules), invoeren (losse wedstrijden) of het schema (knockout). */
@@ -14,11 +15,11 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
   const terug = `/${org}/beheer/fasen/${faseId}`;
   const av = { org, terug };
 
-  const [{ data: wedstrijdData }, { data: teamData }, { data: locaties }, { data: seizoenData }, { data: inschrijvingen }, { data: aanvoer }] =
+  const [{ data: wedstrijdData }, { data: teamData }, velden, { data: seizoenData }, { data: inschrijvingen }, { data: aanvoer }] =
     await Promise.all([
       supabase.from("wedstrijd").select(WEDSTRIJD_VELDEN).eq("fase_id", faseId),
       supabase.from("team").select("id, naam").eq("organisatie_id", organisatie.id).order("naam"),
-      supabase.from("locatie").select("naam, veld (id, naam, volgorde)").eq("organisatie_id", organisatie.id).order("naam"),
+      laadVelden(data),
       supabase.from("seizoen").select("startdatum, einddatum, speelmoment (id)").eq("id", seizoen.id).single(),
       supabase.from("inschrijving").select("poule_id").in("poule_id", fase.poules.map((p) => p.id)),
       // Brackets die gevuld worden door de doorstroming van een eerdere fase.
@@ -27,13 +28,12 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
   const wedstrijden = (wedstrijdData ?? []) as Wedstrijd[];
   const teams = teamData ?? [];
   const teamNaam = new Map(teams.map((t) => [t.id, t.naam]));
-  const velden = (locaties ?? []).flatMap((l) =>
-    [...l.veld].sort((a, b) => a.volgorde - b.volgorde).map((v) => ({ id: v.id, naam: (locaties ?? []).length > 1 ? `${l.naam} · ${v.naam}` : v.naam })),
-  );
   const pouleNaam = new Map(fase.poules.map((p) => [p.id, p.naam]));
   const teamsPerPoule = new Map<string, number>();
   for (const i of inschrijvingen ?? []) teamsPerPoule.set(i.poule_id, (teamsPerPoule.get(i.poule_id) ?? 0) + 1);
   const alGepubliceerd = wedstrijden.some((w) => w.status !== "concept");
+  const heeftSpeelmomenten = (seizoenData?.speelmoment ?? []).length > 0;
+  const aantalTeams = [...teamsPerPoule.values()].reduce((a, b) => a + b, 0);
 
   return (
     <>
@@ -65,43 +65,70 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
         </Kaart>
       )}
 
+      {fase.type === "handmatig" && !alGepubliceerd && (
+        <Kaart titel={wedstrijden.length ? "Opnieuw loten" : "Wedstrijden loten"} className="mb-4">
+          {aantalTeams < 2 ? (
+            <Leeg>
+              Kies eerst <Link className="underline" href={`${terug}/teams`}>welke teams meedoen</Link>.
+            </Leeg>
+          ) : (
+            <form action={loot} className="flex flex-col gap-3">
+              <ActieVelden {...av} fase_id={faseId} />
+              <p className="text-sm text-zinc-600">
+                Elk van de {aantalTeams} teams krijgt willekeurige tegenstanders, nooit twee keer dezelfde. Per ronde speelt elk team één keer.
+                {heeftSpeelmomenten && " De wedstrijden worden verdeeld over de speelmomenten: elk team hooguit één keer per avond."}
+                {wedstrijden.length > 0 && " Het huidige concept wordt vervangen."}
+              </p>
+              <Invoer label="Wedstrijden per team" name="per_team" type="number" min={1} max={Math.max(1, aantalTeams - 1)} defaultValue={3} required inputMode="numeric" />
+              {heeftSpeelmomenten && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Invoer label="Eerste speeldag" name="van" type="date" defaultValue={seizoenData?.startdatum ?? ""} hulp="Leeg laten: zonder datum, dan plan je zelf." />
+                  <Invoer label="Laatste speeldag" name="tot" type="date" defaultValue={seizoenData?.einddatum ?? ""} />
+                </div>
+              )}
+              <Knop className="sm:self-start">{wedstrijden.length ? "Opnieuw loten" : "Loten"}</Knop>
+            </form>
+          )}
+        </Kaart>
+      )}
+
       {fase.type === "handmatig" && (
-        <Kaart titel="Wedstrijd toevoegen" className="mb-4">
-          <form action={voegWedstrijdToe} className="flex flex-col gap-3">
-            <ActieVelden {...av} fase_id={faseId} poule_id={fase.poules[0]?.id ?? ""} />
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(["thuis", "uit"] as const).map((kant) => (
-                <Keuze key={kant} label={kant === "thuis" ? "Thuis" : "Uit"} name={`${kant}_team_id`} required defaultValue="">
-                  <option value="" disabled>
-                    Kies een team
-                  </option>
-                  {teams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.naam}
+        <Kaart className="mb-4">
+          <Toevoegen label="Wedstrijd toevoegen">
+            <form action={voegWedstrijdToe} className="flex flex-col gap-3">
+              <ActieVelden {...av} fase_id={faseId} poule_id={fase.poules[0]?.id ?? ""} />
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(["thuis", "uit"] as const).map((kant) => (
+                  <Keuze key={kant} label={kant === "thuis" ? "Thuis" : "Uit"} name={`${kant}_team_id`} required defaultValue="">
+                    <option value="" disabled>
+                      Kies een team
+                    </option>
+                    {teams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.naam}
+                      </option>
+                    ))}
+                  </Keuze>
+                ))}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Invoer label="Datum (mag later)" name="datum" type="date" />
+                <Invoer label="Tijd" name="starttijd" type="time" />
+                <Keuze label="Veld" name="veld_id" defaultValue="">
+                  <option value="">Nog geen veld</option>
+                  {velden.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.naam}
                     </option>
                   ))}
                 </Keuze>
-              ))}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Invoer label="Datum (mag later)" name="datum" type="date" />
-              <Invoer label="Tijd" name="starttijd" type="time" />
-              <Keuze label="Veld" name="veld_id" defaultValue="">
-                <option value="">Nog geen veld</option>
-                {velden.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.naam}
-                  </option>
-                ))}
-              </Keuze>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Knop>Toevoegen</Knop>
-              <KnopLink soort="secundair" href={`${terug}/import`}>
-                Importeren uit een bestand
-              </KnopLink>
-            </div>
-          </form>
+              </div>
+              <Knop className="sm:self-start">Toevoegen</Knop>
+            </form>
+          </Toevoegen>
+          <p className="text-sm text-zinc-600">
+            Staat de indeling al in een spreadsheet? <Link className="underline" href={`${terug}/import`}>Importeer hem uit een bestand</Link>.
+          </p>
         </Kaart>
       )}
 
@@ -111,10 +138,13 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
             const boom = wedstrijden.filter((w) => w.bracket_id === b.id);
             const doorstroom = (aanvoer ?? []).find((r) => r.naar_bracket_id === b.id);
             const begonnen = boom.some((w) => !["concept", "gepland"].includes(w.status));
+            const losseWedstrijd = boom.length === 1;
+            const aantalRondes = Math.max(0, ...boom.map((w) => w.ronde ?? 1));
+            const open = boom.filter((w) => ["concept", "gepland", "uitgesteld"].includes(w.status));
             return (
               <Kaart key={b.id} titel={b.naam}>
                 {boom.length > 0 ? (
-                  <Boom wedstrijden={boom} teamNaam={teamNaam} teams={teams} velden={velden} av={av} />
+                  <Boom wedstrijden={boom} bracketNaam={b.naam} teamNaam={teamNaam} velden={velden} basis={terug} />
                 ) : doorstroom ? (
                   <Leeg>
                     Dit schema wordt gevuld vanuit de stand.{" "}
@@ -124,7 +154,38 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
                     .
                   </Leeg>
                 ) : null}
-                {!doorstroom && !begonnen && (
+                {losseWedstrijd && (
+                  <p className="mt-2 text-sm text-zinc-600">Tik op de wedstrijd om de teams, datum, tijd en het veld te kiezen.</p>
+                )}
+                {!losseWedstrijd && open.length > 0 && (
+                  <details className="mt-3">
+                    <summary className="min-h-11 cursor-pointer content-center font-medium text-[var(--merk)]">Rondes inplannen</summary>
+                    <form action={planKnockout} className="mt-2 flex flex-col gap-3">
+                      <ActieVelden {...av} bracket_id={b.id} />
+                      <p className="text-sm text-zinc-600">
+                        Kies per ronde een datum. Tijden en velden komen uit de speelmomenten. Twee rondes op dezelfde avond (zoals halve finale
+                        en finale) kan: de latere ronde begint pas na de vorige.
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {Array.from({ length: aantalRondes }, (_, i) => i + 1)
+                          .filter((r) => open.some((w) => (w.ronde ?? 1) === r))
+                          .map((r) => (
+                            <Invoer
+                              key={r}
+                              label={rondeNaam(r, aantalRondes)}
+                              name={`ronde_${r}`}
+                              type="date"
+                              defaultValue={boom.find((w) => (w.ronde ?? 1) === r && w.datum)?.datum ?? ""}
+                            />
+                          ))}
+                      </div>
+                      <Knop soort="secundair" className="sm:self-start">
+                        Inplannen
+                      </Knop>
+                    </form>
+                  </details>
+                )}
+                {!doorstroom && !begonnen && !losseWedstrijd && (
                   <details className="mt-3" open={boom.length === 0}>
                     <summary className="min-h-11 cursor-pointer content-center font-medium text-[var(--merk)]">
                       {boom.length ? "Schema opnieuw maken" : "Teams kiezen en schema maken"}
@@ -161,7 +222,7 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
       ) : wedstrijden.length === 0 ? (
         <Leeg>Er zijn nog geen wedstrijden.</Leeg>
       ) : (
-        <WedstrijdLijst wedstrijden={wedstrijden} teamNaam={teamNaam} velden={velden} pouleNaam={fase.poules.length > 1 ? pouleNaam : undefined} av={av} />
+        <WedstrijdLijst wedstrijden={wedstrijden} teamNaam={teamNaam} velden={velden} pouleNaam={fase.poules.length > 1 ? pouleNaam : undefined} basis={terug} />
       )}
     </>
   );

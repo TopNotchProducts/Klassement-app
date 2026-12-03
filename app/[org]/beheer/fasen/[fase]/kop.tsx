@@ -87,3 +87,17 @@ export function FaseKop({
     </>
   );
 }
+
+/** Alle velden van de organisatie, met de locatie erbij als er meer dan één locatie is. */
+export async function laadVelden(data: Awaited<ReturnType<typeof laadFase>>) {
+  const { data: locaties } = await data.supabase
+    .from("locatie")
+    .select("naam, veld (id, naam, volgorde)")
+    .eq("organisatie_id", data.organisatie.id)
+    .order("naam");
+  return (locaties ?? []).flatMap((l) =>
+    [...l.veld]
+      .sort((a, b) => a.volgorde - b.volgorde)
+      .map((v) => ({ id: v.id, naam: (locaties ?? []).length > 1 ? `${l.naam} · ${v.naam}` : v.naam })),
+  );
+}

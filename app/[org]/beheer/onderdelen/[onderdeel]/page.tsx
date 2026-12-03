@@ -5,7 +5,7 @@ import { FASE_TEKST } from "@/lib/fase";
 import { SJABLONEN } from "@/lib/sjabloon";
 import { eerste } from "@/lib/stand";
 import { aantal } from "@/lib/tekst";
-import { ActieVelden, Invoer, Kaart, Knop, Leeg, Melding, PaginaKop, VerwijderKnop } from "@/components/ui";
+import { ActieVelden, Invoer, Kaart, Knop, Melding, PaginaKop, VerwijderKnop } from "@/components/ui";
 import { kiesSjabloon, verwijderOpzet } from "../../fasen/acties";
 
 /** Een toernooi: de opzet kiezen (sjabloon) en daarna de fasen openen. */
@@ -46,13 +46,14 @@ export default async function Onderdeel({ params, searchParams }: PageProps<"/[o
                 <li key={f.id}>
                   <Link href={`/${org}/beheer/fasen/${f.id}`} className="block rounded-xl border border-zinc-200 bg-white p-4 shadow-sm hover:border-[var(--merk)]">
                     <p className="text-sm text-zinc-500">Stap {i + 1}</p>
-                    <p className="text-lg font-semibold">{FASE_TEKST[f.type]}</p>
+                    <p className="text-lg font-semibold">{f.type === "knockout" && fasen.length === 1 && f.wedstrijd.length === 1 ? "Eén wedstrijd" : FASE_TEKST[f.type]}</p>
                     <p className="text-sm text-zinc-600">
-                      {f.type === "knockout"
+                      {f.type === "knockout" && f.wedstrijd.length === 1
+                        ? "Teams, datum en veld kies je hier"
+                        : f.type === "knockout"
                         ? f.bracket.map((b) => b.naam).join(", ")
                         : `${f.poule.length > 1 ? `${f.poule.length} poules, ` : ""}${aantal(teams, "team", "teams")}`}
-                      {" · "}
-                      {aantal(f.wedstrijd.length, "wedstrijd", "wedstrijden")}
+                      {f.wedstrijd.length !== 1 && ` · ${aantal(f.wedstrijd.length, "wedstrijd", "wedstrijden")}`}
                       {gespeeld > 0 && `, ${gespeeld} gespeeld`}
                     </p>
                     {f.doorstroomregel.length > 0 && (
@@ -75,14 +76,25 @@ export default async function Onderdeel({ params, searchParams }: PageProps<"/[o
           )}
         </div>
       ) : (
-        <form action={kiesSjabloon} className="flex flex-col gap-4">
+        <form
+          action={kiesSjabloon}
+          className="flex flex-col gap-4 [&:has(#sj-handmatig-knockouts:checked)_.poule-kaart]:hidden [&:has(#sj-knockout:checked)_.poule-kaart]:hidden [&:has(#sj-losse-wedstrijd:checked)_.ko-kaart]:hidden [&:has(#sj-losse-wedstrijd:checked)_.poule-kaart]:hidden"
+        >
           <ActieVelden {...av} onderdeel_id={onderdeelId} />
-          <Kaart titel="1. Opzet">
+          <Kaart titel="Opzet">
             <fieldset className="flex flex-col gap-2">
               <legend className="sr-only">Opzet</legend>
-              {Object.entries(SJABLONEN).map(([id, s], i) => (
+              {Object.entries(SJABLONEN).map(([id, s]) => (
                 <label key={id} className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 p-3 has-[:checked]:border-[var(--merk)] has-[:checked]:bg-zinc-50">
-                  <input type="radio" name="sjabloon" value={id} defaultChecked={i === 0} required className="mt-1 size-5 accent-[var(--merk)]" />
+                  <input
+                    type="radio"
+                    id={`sj-${id.replaceAll("_", "-")}`}
+                    name="sjabloon"
+                    value={id}
+                    defaultChecked={id === "knockout"}
+                    required
+                    className="mt-1 size-5 accent-[var(--merk)]"
+                  />
                   <span>
                     <span className="font-medium">{s.titel}</span>
                     <span className="block text-sm text-zinc-600">{s.uitleg}</span>
@@ -91,11 +103,11 @@ export default async function Onderdeel({ params, searchParams }: PageProps<"/[o
               ))}
             </fieldset>
           </Kaart>
-          <Kaart titel="2. Poules">
-            <p className="mb-3 text-sm text-zinc-600">Alleen bij een opzet met poules. Teams deel je daarna in.</p>
+          <Kaart titel="Poules" className="poule-kaart">
+            <p className="mb-3 text-sm text-zinc-600">Teams deel je daarna in.</p>
             <Invoer label="Aantal poules" name="poules" type="number" min={1} max={16} defaultValue={2} />
           </Kaart>
-          <Kaart titel="3. Knockouts">
+          <Kaart titel="Knockouts" className="ko-kaart">
             <p className="mb-3 text-sm text-zinc-600">
               Geef elke knockout een naam en zeg welke plaatsen erheen gaan. Bij poules gaat het om de plaats in de eigen poule (1–2 = de nummers 1
               en 2 van elke poule); bij losse wedstrijden om de plaats in de totaalranglijst. Bij “Alleen knockout” vul je alleen een naam in. Lege
@@ -116,7 +128,7 @@ export default async function Onderdeel({ params, searchParams }: PageProps<"/[o
             </div>
           </Kaart>
           <Knop className="sm:self-start">Opzet aanmaken</Knop>
-          <Leeg>Na het aanmaken kun je per fase de regels (punten, tiebreakers) nog aanpassen.</Leeg>
+          <p className="text-sm text-zinc-600">Na het aanmaken kun je per fase de regels (punten, tiebreakers) nog aanpassen.</p>
         </form>
       )}
     </>

@@ -14,6 +14,8 @@ import {
   Leeg,
   Melding,
   PaginaKop,
+  Toevoegen,
+  Bewerkbaar,
   VerwijderKnop,
 } from "@/components/ui";
 import {
@@ -68,32 +70,33 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
       <Melding zoek={zoek} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Kaart titel="Klassen van de competitie">
-          {klassen.length === 0 && <Leeg>Nog geen klassen.</Leeg>}
-          <ul className="mb-3 flex flex-col gap-2">
+          {fase && (
+            <Toevoegen label="Klasse toevoegen" open={klassen.length === 0}>
+              <form action={maakKlasse} className="flex flex-col gap-3">
+                <ActieVelden {...av} fase_id={fase.id} volgorde={String(klassen.length)} />
+                <Invoer label="Naam" name="naam" placeholder="1e klasse" required />
+                <Knop className="sm:self-start">Toevoegen</Knop>
+              </form>
+            </Toevoegen>
+          )}
+          <ul className="mb-4 flex flex-col divide-y divide-zinc-100">
             {klassen.map((k) => (
-              <li key={k.id} className="flex flex-wrap items-end gap-2">
-                <form action={wijzigKlasse} className="flex flex-1 items-end gap-2">
-                  <ActieVelden {...av} id={k.id} />
-                  <div className="flex-1">
-                    <Invoer label={aantal(k.inschrijving.length, "team", "teams")} name="naam" defaultValue={k.naam} required />
-                  </div>
-                  <Knop soort="secundair">Opslaan</Knop>
-                </form>
-                <VerwijderKnop actie={verwijderKlasse} vraag={`${k.naam} verwijderen?`}>
-                  <ActieVelden {...av} id={k.id} />
-                </VerwijderKnop>
+              <li key={k.id}>
+                <Bewerkbaar naam={k.naam} details={aantal(k.inschrijving.length, "team", "teams")}>
+                  <form action={wijzigKlasse} className="flex flex-col gap-2">
+                    <ActieVelden {...av} id={k.id} />
+                    <Invoer label="Naam" name="naam" defaultValue={k.naam} required />
+                    <Knop soort="secundair" className="sm:self-start">
+                      Opslaan
+                    </Knop>
+                  </form>
+                  <VerwijderKnop actie={verwijderKlasse} vraag={`${k.naam} verwijderen?`}>
+                    <ActieVelden {...av} id={k.id} />
+                  </VerwijderKnop>
+                </Bewerkbaar>
               </li>
             ))}
           </ul>
-          {fase && (
-            <form action={maakKlasse} className="mb-4 flex items-end gap-2">
-              <ActieVelden {...av} fase_id={fase.id} volgorde={String(klassen.length)} />
-              <div className="flex-1">
-                <Invoer label="Nieuwe klasse" name="naam" required />
-              </div>
-              <Knop soort="secundair">Toevoegen</Knop>
-            </form>
-          )}
           <div className="flex flex-wrap gap-2">
             <KnopLink href={`${terug}/indelen`} soort="secundair" className="w-full sm:w-auto">
               Teams indelen
@@ -108,33 +111,13 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
 
         <Kaart titel="Speelmomenten">
           <p className="mb-3 text-sm text-zinc-600">Wanneer en waar wordt er gespeeld? Het programma wordt hier later op ingedeeld.</p>
-          {speelmomenten.length === 0 && <Leeg>Nog geen speelmomenten.</Leeg>}
-          <ul className="mb-4 flex flex-col divide-y divide-zinc-100">
-            {speelmomenten.map((m) => (
-              <li key={m.id} className="flex items-start justify-between gap-2 py-2">
-                <div>
-                  <p className="font-medium">
-                    {m.weekdag ? `Elke ${WEEKDAGEN[m.weekdag]}` : m.datum ? datumTekst(m.datum) : ""}
-                  </p>
-                  <p className="text-sm text-zinc-600">
-                    {m.starttijden.map((t) => t.slice(0, 5)).join(", ")} ·{" "}
-                    {m.velden.map((v) => veldNaam.get(v) ?? "?").join(", ")}
-                  </p>
-                </div>
-                <VerwijderKnop actie={verwijderSpeelmoment} vraag="Dit speelmoment verwijderen?">
-                  <ActieVelden {...av} id={m.id} />
-                </VerwijderKnop>
-              </li>
-            ))}
-          </ul>
           {velden.length === 0 ? (
             <Leeg>
               Voeg eerst een <Link className="underline" href={`/${org}/beheer/locaties`}>locatie met velden</Link> toe.
             </Leeg>
           ) : (
-            <details>
-              <summary className="min-h-11 cursor-pointer content-center font-medium text-[var(--merk)]">+ Speelmoment toevoegen</summary>
-              <form action={maakSpeelmoment} className="mt-2 flex flex-col gap-3">
+            <Toevoegen label="Speelmoment toevoegen" open={speelmomenten.length === 0}>
+              <form action={maakSpeelmoment} className="flex flex-col gap-3">
                 <ActieVelden {...av} seizoen_id={seizoen.id} />
                 <Keuze label="Soort" name="soort" defaultValue="wekelijks">
                   <option value="wekelijks">Elke week op dezelfde dag</option>
@@ -160,15 +143,39 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
                     </label>
                   ))}
                 </fieldset>
-                <Knop soort="secundair">Toevoegen</Knop>
+                <Knop className="sm:self-start">Toevoegen</Knop>
               </form>
-            </details>
+            </Toevoegen>
           )}
+          <ul className="flex flex-col divide-y divide-zinc-100">
+            {speelmomenten.map((m) => (
+              <li key={m.id} className="flex items-start justify-between gap-2 py-2">
+                <div>
+                  <p className="font-medium">
+                    {m.weekdag ? `Elke ${WEEKDAGEN[m.weekdag]}` : m.datum ? datumTekst(m.datum) : ""}
+                  </p>
+                  <p className="text-sm text-zinc-600">
+                    {m.starttijden.map((t) => t.slice(0, 5)).join(", ")} ·{" "}
+                    {m.velden.map((v) => veldNaam.get(v) ?? "?").join(", ")}
+                  </p>
+                </div>
+                <VerwijderKnop actie={verwijderSpeelmoment} vraag="Dit speelmoment verwijderen?">
+                  <ActieVelden {...av} id={m.id} />
+                </VerwijderKnop>
+              </li>
+            ))}
+          </ul>
         </Kaart>
 
         <Kaart titel="Toernooien en bekers">
-          {toernooien.length === 0 && <Leeg>Geen toernooien in dit seizoen.</Leeg>}
-          <ul className="mb-3 flex flex-col divide-y divide-zinc-100">
+          <Toevoegen label="Toernooi of beker toevoegen" open={toernooien.length === 0}>
+            <form action={maakOnderdeel} className="flex flex-col gap-3">
+              <ActieVelden {...av} seizoen_id={seizoen.id} volgorde={String(onderdelen.length)} />
+              <Invoer label="Naam" name="naam" placeholder="Beker" required hulp="Daarna kies je hoe het gespeeld wordt; ook een losse wedstrijd zoals een supercup." />
+              <Knop className="sm:self-start">Toevoegen</Knop>
+            </form>
+          </Toevoegen>
+          <ul className="flex flex-col divide-y divide-zinc-100">
             {toernooien.map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-2 py-2">
                 <Link href={`/${org}/beheer/onderdelen/${t.id}`} className="flex min-h-11 flex-1 items-center font-medium underline-offset-2 hover:underline">
@@ -181,13 +188,6 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
               </li>
             ))}
           </ul>
-          <form action={maakOnderdeel} className="flex items-end gap-2">
-            <ActieVelden {...av} seizoen_id={seizoen.id} volgorde={String(onderdelen.length)} />
-            <div className="flex-1">
-              <Invoer label="Nieuw toernooi" name="naam" placeholder="Beker" required />
-            </div>
-            <Knop soort="secundair">Toevoegen</Knop>
-          </form>
         </Kaart>
 
         <Kaart titel="Seizoen">

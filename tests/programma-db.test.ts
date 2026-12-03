@@ -2,11 +2,13 @@
 // - WAC-regressie end-to-end: handmatige fase → ranglijst = v_bekerstand → doorstroming naar twee bekers
 // - round-robin genereren als concept en publiceren
 // - knockoutboom met byes, opnieuw maken
+// - loting, één losse wedstrijd, knockoutrondes inplannen (halve finale en finale op één avond)
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { genereerProgramma, maakToernooi, voerDoorstromingUit, zetBoom } from "@/lib/programma";
+import { genereerProgramma, lootProgramma, maakToernooi, planKnockoutRondes, voerDoorstromingUit, zetBoom } from "@/lib/programma";
+import { vasteKans } from "@/lib/loting";
 import { bouwStructuur } from "@/lib/sjabloon";
 import { laadStand } from "@/lib/stand";
 import type { Database } from "@/lib/supabase/database.types";
@@ -191,5 +193,50 @@ describe.skipIf(!heeftDatabase)("programma en toernooien (database)", () => {
     const { data: hf } = await db.from("wedstrijd").select("id").eq("bracket_id", bracket).eq("ronde", 1).limit(1).single();
     await serviceClient().from("wedstrijd").update({ status: "bezig" }).eq("id", hf!.id);
     expect(await zetBoom(db, org, bracket, ids)).toMatchObject({ fout: expect.stringMatching(/al gespeeld/) });
+  }, 120_000);
+
+  it("loting, een losse wedstrijd en knockoutrondes op één avond", async () => {
+    // Eén losse wedstrijd: direct aangemaakt, teams nog open.
+    const supercup = await toernooi("Supercup 2", { sjabloon: "losse_wedstrijd", poules: 0, knockouts: [{ naam: "Supercup", van: 1, tot: 2 }] });
+    const { data: los } = await db.from("wedstrijd").select("thuis_team_id, uit_team_id, status, ronde").eq("fase_id", supercup.fasen[0].id);
+    expect(los).toEqual([{ thuis_team_id: null, uit_team_id: null, status: "concept", ronde: 1 }]);
+
+    // Loting: 9 teams × 3 wedstrijden = 13 wedstrijden, nooit dubbel.
+    const { fasen } = await toernooi("Lotingbeker", { sjabloon: "handmatig_knockouts", poules: 0, knockouts: [{ naam: "Lotingfinale", van: 1, tot: 4 }] });
+    const [groep, ko] = fasen;
+    const { data: teams } = await db
+      .from("team")
+      .insert(Array.from({ length: 9 }, (_, i) => ({ organisatie_id: org, naam: `L${i + 1}` })))
+      .select("id");
+    await db.from("inschrijving").insert(teams!.map((t) => ({ organisatie_id: org, team_id: t.id, poule_id: groep.poule[0].id })));
+    expect(await lootProgramma(db, org, groep.id, { perTeam: 9, periode: null })).toMatchObject({ fout: expect.stringMatching(/hooguit 8/) });
+    expect(await lootProgramma(db, org, groep.id, { perTeam: 3, periode: null, kans: vasteKans(5) })).toMatchObject({
+      ok: "13 wedstrijden aangemaakt als concept.",
+    });
+    const { data: geloot } = await db.from("wedstrijd").select("thuis_team_id, uit_team_id, status, datum").eq("fase_id", groep.id);
+    expect(geloot).toHaveLength(13);
+    expect(new Set(geloot!.map((w) => [w.thuis_team_id, w.uit_team_id].sort().join("|"))).size).toBe(13);
+    expect(geloot!.every((w) => w.status === "concept" && w.datum === null)).toBe(true);
+    // Opnieuw loten vervangt; na publiceren niet meer.
+    await lootProgramma(db, org, groep.id, { perTeam: 2, periode: null });
+    expect((await db.from("wedstrijd").select("id").eq("fase_id", groep.id)).data).toHaveLength(9);
+    await db.from("wedstrijd").update({ status: "gepland" }).eq("fase_id", groep.id);
+    expect(await lootProgramma(db, org, groep.id, { perTeam: 2, periode: null })).toMatchObject({ fout: expect.stringMatching(/gepubliceerd/) });
+
+    // Knockout van 4: halve finales en finale op dezelfde avond, de finale na de halve finales.
+    const locatie = await voegToe<Rij>("locatie", { organisatie_id: org, naam: "Bekerhal" });
+    const veld = await voegToe<Rij>("veld", { organisatie_id: org, locatie_id: locatie.id, naam: "Zaal", volgorde: 1 });
+    await voegToe("speelmoment", { organisatie_id: org, seizoen_id: seizoen.id, datum: "2027-05-14", starttijden: ["19:00", "20:00", "21:00"], velden: [veld.id] });
+    const bracket = ko.bracket[0].id;
+    await zetBoom(db, org, bracket, teams!.slice(0, 4).map((t) => t.id));
+    const res = await planKnockoutRondes(db, bracket, new Map([[1, "2027-05-14"], [2, "2027-05-14"]]));
+    expect(res).toMatchObject({ ok: "Lotingfinale: 3 wedstrijden ingepland.", zonderTijd: 0 });
+    const { data: boom } = await db.from("wedstrijd").select("ronde, datum, starttijd").eq("bracket_id", bracket);
+    const halve = boom!.filter((w) => w.ronde === 1).map((w) => w.starttijd!.slice(0, 5)).sort();
+    const finale = boom!.find((w) => w.ronde === 2)!;
+    expect(boom!.every((w) => w.datum === "2027-05-14")).toBe(true);
+    expect(halve).toHaveLength(2);
+    expect(halve.every((t) => t !== null)).toBe(true);
+    expect(finale.starttijd!.slice(0, 5) > halve[1]).toBe(true);
   }, 120_000);
 });
