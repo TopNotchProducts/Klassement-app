@@ -93,13 +93,23 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
 ## Fase 3 — programma, ranglijsten, toernooien
 - Fase 2 handmatige doorloop door Bart/bestuur: Bart koos om door te gaan naar Fase 3 (2026-11-20);
   blijft open als controle.
-- [ ] **WAC-fixture van Bart**: `tests/fixtures/wac-beker-2026-27.csv` (wedstrijden) en
-  `tests/fixtures/wac-bekerstand-2026-27.csv` (verwachte v_bekerstand) ← WACHT OP BART
+- [x] **WAC-fixture** (2026-12-02): `tests/fixtures/wac-beker-2026-27.csv` (50 bevestigde
+  groepswedstrijden) en `wac-bekerstand-2026-27.csv` (35 teams). `tests/wac-regressie.test.ts`:
+  **ranglijst regel voor regel gelijk aan v_bekerstand**, controlegeval en doorstroming 16/16/3 groen.
+  (Nog toe te voegen: dezelfde check via de echte handmatige fase in de database, na de UI.)
 - [x] `lib/regelset.ts` (zod; loting in regelset.loting, geen aparte tabel) en `lib/ranglijst.ts`
   (totaal/gemiddelde, tiebreakers incl. onderling-mini-stand, kaartpunten groen 1/geel 1/rood 3,
   correcties, waarschuwingen). WAC-controlegeval als unit-test groen.
 - [x] `lib/roundrobin.ts` (cirkelmethode, heen/terug, planning over speelmomenten: 1× per avond,
   rondevolgorde) en `lib/knockout.ts` (seeding, byes, winnaar_naar). 20 tests groen.
-- [ ] Migratie: status `concept`, winnaar-doorstroom-trigger, knockout bevestigen vereist winnaar
+- [x] Migraties geschreven: `20261121100000_wedstrijd_status_concept.sql`,
+  `20261121100100_knockout_doorstroming.sql` (winnaar door, bevestigen vereist winnaar, gespeelde
+  vervolgwedstrijd beschermd); `tests/knockout-db.test.ts`
+- [x] Bart: db push van deze 2 migraties
+- [x] klassement-dev was gepauzeerd (gratis project, inactiviteit); Bart herstelde het en pushte
+  de migraties opnieuw (2026-12-03). `tests/knockout-db.test.ts` groen; volledige suite 237 groen.
+- [ ] `npm run types` hangt na het herstel aan Supabase-kant (CLI 3.2 én 3.5) → later opnieuw;
+  de types missen tot dan alleen `concept` in `wedstrijd_status`.
+  (`npm run types` schrijft nu via een .tmp-bestand, zodat een mislukte run het typesbestand niet leegt.)
 - [ ] UI: programma genereren/schuiven/publiceren, handmatige fase + CSV, standen, toernooisjablonen,
   bewerkbare boom, doorstroming bevestigen
