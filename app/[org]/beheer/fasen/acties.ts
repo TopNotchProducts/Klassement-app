@@ -1,0 +1,342 @@
+"use server";
+// Programma, standen en toernooien. Elke action controleert eerst de beheerder (beheerActie).
+import { beheerActie, getalOfNull, tekst, vinkje } from "@/lib/beheer";
+import { foutmelding } from "@/lib/fouten";
+import { terugMet, veiligPad } from "@/lib/navigatie";
+import { genereerProgramma, maakToernooi, voerDoorstromingUit, zetBoom } from "@/lib/programma";
+import { leesRegelset, regelsetSchema, TIEBREAKERS, type Tiebreaker } from "@/lib/regelset";
+import { bouwStructuur, SJABLONEN, type Sjabloon } from "@/lib/sjabloon";
+import { controleerWedstrijden, leesWedstrijdenCsv, naamSleutel } from "@/lib/wedstrijdcsv";
+import { aantal } from "@/lib/tekst";
+
+// Toernooiopzet ------------------------------------------------------------------
+
+export async function kiesSjabloon(formData: FormData) {
+  const { supabase, organisatie, pad, slug, klaar } = await beheerActie(formData);
+  const sjabloon = tekst(formData, "sjabloon") as Sjabloon;
+  if (!(sjabloon in SJABLONEN)) terugMet(pad, "fout", "Kies een opzet.");
+  const knockouts = [0, 1, 2].map((i) => ({
+    naam: tekst(formData, `ko_naam_${i}`),
+    van: Number(tekst(formData, `ko_van_${i}`)),
+    tot: Number(tekst(formData, `ko_tot_${i}`)),
+  }));
+  const { structuur, fout } = bouwStructuur({ sjabloon, poules: Number(tekst(formData, "poules")), knockouts });
+  if (!structuur) terugMet(pad, "fout", fout ?? "Controleer de keuzes.");
+  const res = await maakToernooi(supabase, organisatie.id, tekst(formData, "onderdeel_id"), structuur);
+  if ("fout" in res) terugMet(pad, "fout", res.fout);
+  klaar();
+  terugMet(`/${slug}/beheer/onderdelen/${tekst(formData, "onderdeel_id")}`, "ok", res.ok);
+}
+
+export async function verwijderOpzet(formData: FormData) {
+  const { supabase, pad, klaar } = await beheerActie(formData);
+  const onderdeelId = tekst(formData, "onderdeel_id");
+  const { data: fasen } = await supabase.from("fase").select("id").eq("onderdeel_id", onderdeelId);
+  const faseIds = (fasen ?? []).map((f) => f.id);
+  const { count } = await supabase
+    .from("wedstrijd")
+    .select("id", { count: "exact", head: true })
+    .in("fase_id", faseIds)
+    .not("status", "in", "(concept,gepland)");
+  if ((count ?? 0) > 0) terugMet(pad, "fout", "Er is al gespeeld in dit toernooi; de opzet kan niet meer weg.");
+  // Wedstrijden eerst (geplande wedstrijden kunnen nog verwijderd worden), dan de fasen.
+  const { error: wFout } = await supabase.from("wedstrijd").delete().in("fase_id", faseIds);
+  if (wFout) terugMet(pad, "fout", foutmelding(wFout));
+  const { error } = await supabase.from("fase").delete().in("id", faseIds);
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  terugMet(pad, "ok", "De opzet is verwijderd. Je kunt een nieuwe kiezen.");
+}
+
+// Regels ------------------------------------------------------------------------
+
+export async function wijzigRegels(formData: FormData) {
+  const { supabase, pad, klaar } = await beheerActie(formData);
+  const faseId = tekst(formData, "fase_id");
+  const { data: fase } = await supabase.from("fase").select("regelset").eq("id", faseId).single();
+  if (!fase) terugMet(pad, "fout", "Fase niet gevonden.");
+  const huidig = leesRegelset(fase.regelset);
+
+  const tiebreakers = [0, 1, 2, 3, 4, 5]
+    .map((i) => tekst(formData, `tiebreaker_${i}`))
+    .filter((t): t is Tiebreaker => (TIEBREAKERS as readonly string[]).includes(t));
+  if (new Set(tiebreakers).size !== tiebreakers.length) terugMet(pad, "fout", "Elke tiebreaker mag maar één keer voorkomen.");
+
+  const nieuw = regelsetSchema.safeParse({
+    ...huidig,
+    punten: { winst: getalOfNull(formData, "winst"), gelijk: getalOfNull(formData, "gelijk"), verlies: getalOfNull(formData, "verlies") },
+    keer_tegen_elkaar: getalOfNull(formData, "keer_tegen_elkaar") ?? huidig.keer_tegen_elkaar,
+    rangschikking: tekst(formData, "rangschikking") || huidig.rangschikking,
+    tiebreakers,
+    wedstrijdduur: getalOfNull(formData, "wedstrijdduur") ?? undefined,
+    wedstrijdduur_finale: getalOfNull(formData, "wedstrijdduur_finale") ?? undefined,
+  });
+  if (!nieuw.success) terugMet(pad, "fout", "Controleer de punten en minuten: alleen hele getallen.");
+  const ranglijst = tekst(formData, "ranglijst");
+  const { error } = await supabase
+    .from("fase")
+    .update({ regelset: nieuw.data, ...(ranglijst === "totaal" || ranglijst === "per_poule" ? { ranglijst } : {}) })
+    .eq("id", faseId);
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  terugMet(pad, "ok", "De regels zijn opgeslagen.");
+}
+
+/** Loting vastleggen voor teams die na alle tiebreakers gelijk staan. */
+export async function legLotingVast(formData: FormData) {
+  const { supabase, pad, klaar } = await beheerActie(formData);
+  const faseId = tekst(formData, "fase_id");
+  const keuzes = [...formData.entries()]
+    .filter(([k]) => k.startsWith("lot:"))
+    .map(([k, v]) => ({ team: k.slice(4), plek: Number(v) }));
+  const plekken = keuzes.map((k) => k.plek);
+  if (plekken.some((p) => !Number.isInteger(p) || p < 1) || new Set(plekken).size !== plekken.length) {
+    terugMet(pad, "fout", "Geef elk team een eigen plek (1, 2, 3 …).");
+  }
+  const { data: fase } = await supabase.from("fase").select("regelset").eq("id", faseId).single();
+  if (!fase) terugMet(pad, "fout", "Fase niet gevonden.");
+  const regelset = leesRegelset(fase.regelset);
+  const volgorde = keuzes.sort((a, b) => a.plek - b.plek).map((k) => k.team);
+  // De loting ordent alleen binnen een gelijke groep: zet deze teams in hun nieuwe volgorde achteraan.
+  const loting = [...regelset.loting.filter((t) => !volgorde.includes(t)), ...volgorde];
+  const tiebreakers: Tiebreaker[] = regelset.tiebreakers.includes("loting") ? regelset.tiebreakers : [...regelset.tiebreakers, "loting"];
+  const { error } = await supabase.from("fase").update({ regelset: { ...regelset, loting, tiebreakers } }).eq("id", faseId);
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  terugMet(pad, "ok", "De loting is vastgelegd.");
+}
+
+// Programma ---------------------------------------------------------------------
+
+export async function genereer(formData: FormData) {
+  const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
+  const van = tekst(formData, "van");
+  const tot = tekst(formData, "tot");
+  if (!van || !tot || tot < van) terugMet(pad, "fout", "Kies een begin- en einddatum (einde na begin).");
+  const res = await genereerProgramma(supabase, organisatie.id, tekst(formData, "fase_id"), { van, tot });
+  if ("fout" in res) terugMet(pad, "fout", res.fout);
+  klaar();
+  terugMet(
+    pad,
+    "ok",
+    res.nietGepland
+      ? `${res.ok} ${aantal(res.nietGepland, "wedstrijd past", "wedstrijden passen")} niet in de speelmomenten; die staan onderaan zonder datum.`
+      : `${res.ok} Controleer en verschuif waar nodig, en publiceer dan.`,
+  );
+}
+
+export async function publiceer(formData: FormData) {
+  const { supabase, pad, klaar } = await beheerActie(formData);
+  const { data, error } = await supabase
+    .from("wedstrijd")
+    .update({ status: "gepland" })
+    .eq("fase_id", tekst(formData, "fase_id"))
+    .eq("status", "concept")
+    .select("id");
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  terugMet(pad, "ok", `${aantal(data?.length ?? 0, "wedstrijd is", "wedstrijden zijn")} gepubliceerd.`);
+}
+
+export async function verwijderConcept(formData: FormData) {
+  const { supabase, pad, klaar } = await beheerActie(formData);
+  const { error } = await supabase.from("wedstrijd").delete().eq("fase_id", tekst(formData, "fase_id")).eq("status", "concept");
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  terugMet(pad, "ok", "Het concept is verwijderd.");
+}
+
+/** Datum, tijd en veld van één wedstrijd wijzigen (schuiven). Bij een knockout ook de teams. */
+export async function wijzigWedstrijd(formData: FormData) {
+  const { supabase, pad, klaar } = await beheerActie(formData);
+  const id = tekst(formData, "id");
+  const datum = tekst(formData, "datum") || null;
+  const starttijd = tekst(formData, "starttijd") || null;
+  const veld = tekst(formData, "veld_id") || null;
+  const wijziging: { datum: string | null; starttijd: string | null; veld_id: string | null; thuis_team_id?: string | null; uit_team_id?: string | null } = {
+    datum,
+    starttijd,
+    veld_id: veld,
+  };
+  if (formData.has("thuis_team_id")) {
+    wijziging.thuis_team_id = tekst(formData, "thuis_team_id") || null;
+    wijziging.uit_team_id = tekst(formData, "uit_team_id") || null;
+    if (wijziging.thuis_team_id && wijziging.thuis_team_id === wijziging.uit_team_id) {
+      terugMet(pad, "fout", "Een team kan niet tegen zichzelf spelen.");
+    }
+  }
+  if (datum && starttijd && veld) {
+    const { data: bezet } = await supabase
+      .from("wedstrijd")
+      .select("id")
+      .eq("datum", datum)
+      .eq("starttijd", starttijd)
+      .eq("veld_id", veld)
+      .neq("id", id)
+      .limit(1);
+    if (bezet?.length) terugMet(pad, "fout", "Op dat veld staat op dat moment al een wedstrijd.");
+  }
+  const { error } = await supabase.from("wedstrijd").update(wijziging).eq("id", id);
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  terugMet(pad, "ok", "De wedstrijd is aangepast.");
+}
+
+export async function verwijderWedstrijd(formData: FormData) {
+  const { supabase, pad, klaar } = await beheerActie(formData);
+  const { error } = await supabase.from("wedstrijd").delete().eq("id", tekst(formData, "id")).in("status", ["concept", "gepland"]);
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  terugMet(pad, "ok", "De wedstrijd is verwijderd.");
+}
+
+// Handmatige fase ---------------------------------------------------------------
+
+/** Schrijft teams in bij de (eerste) poule van de fase als ze daar nog niet staan. */
+async function schrijfIn(supabase: Awaited<ReturnType<typeof beheerActie>>["supabase"], organisatieId: string, pouleId: string, teams: string[]) {
+  return supabase
+    .from("inschrijving")
+    .upsert([...new Set(teams)].map((team_id) => ({ organisatie_id: organisatieId, poule_id: pouleId, team_id })), {
+      onConflict: "poule_id,team_id",
+      ignoreDuplicates: true,
+    });
+}
+
+async function waarschuwingenVoor(supabase: Awaited<ReturnType<typeof beheerActie>>["supabase"], faseId: string) {
+  const { data } = await supabase
+    .from("wedstrijd")
+    .select("thuis_team_id, uit_team_id, thuis:team!wedstrijd_thuis_team_id_organisatie_id_fkey (naam), uit:team!wedstrijd_uit_team_id_organisatie_id_fkey (naam)")
+    .eq("fase_id", faseId)
+    .neq("status", "afgelast");
+  const namen = new Map<string, string>();
+  const lijst = (data ?? []).filter((w) => w.thuis_team_id && w.uit_team_id);
+  for (const w of lijst) {
+    const n = (x: { naam: string } | { naam: string }[] | null) => (Array.isArray(x) ? x[0]?.naam : x?.naam) ?? "?";
+    namen.set(w.thuis_team_id!, n(w.thuis));
+    namen.set(w.uit_team_id!, n(w.uit));
+  }
+  return controleerWedstrijden(
+    lijst.map((w) => ({ thuis: w.thuis_team_id!, uit: w.uit_team_id! })),
+    (t) => namen.get(t) ?? "?",
+  );
+}
+
+export async function voegWedstrijdToe(formData: FormData) {
+  const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
+  const faseId = tekst(formData, "fase_id");
+  const pouleId = tekst(formData, "poule_id");
+  const thuis = tekst(formData, "thuis_team_id");
+  const uit = tekst(formData, "uit_team_id");
+  if (!thuis || !uit) terugMet(pad, "fout", "Kies een thuis- en een uitteam.");
+  if (thuis === uit) terugMet(pad, "fout", "Een team kan niet tegen zichzelf spelen.");
+  const ins = await schrijfIn(supabase, organisatie.id, pouleId, [thuis, uit]);
+  if (ins.error) terugMet(pad, "fout", foutmelding(ins.error));
+  const { error } = await supabase.from("wedstrijd").insert({
+    organisatie_id: organisatie.id,
+    fase_id: faseId,
+    poule_id: pouleId,
+    thuis_team_id: thuis,
+    uit_team_id: uit,
+    datum: tekst(formData, "datum") || null,
+    starttijd: tekst(formData, "starttijd") || null,
+    veld_id: tekst(formData, "veld_id") || null,
+    status: "concept",
+  });
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  const waarschuwingen = await waarschuwingenVoor(supabase, faseId);
+  terugMet(pad, "ok", ["De wedstrijd is toegevoegd (concept).", ...waarschuwingen.map((w) => `Let op: ${w}`)].join(" "));
+}
+
+export interface ImportUitkomst {
+  ok?: string;
+  fouten: string[];
+  waarschuwingen: string[];
+}
+
+export async function importeerWedstrijden(_vorige: ImportUitkomst, formData: FormData): Promise<ImportUitkomst> {
+  const { supabase, organisatie, klaar } = await beheerActie(formData);
+  const faseId = tekst(formData, "fase_id");
+  const pouleId = tekst(formData, "poule_id");
+  const bestand = formData.get("bestand");
+  const inhoud = bestand instanceof File && bestand.size > 0 ? await bestand.text() : tekst(formData, "tekst");
+  if (!inhoud) return { fouten: ["Kies een bestand of plak de wedstrijden in het tekstvak."], waarschuwingen: [] };
+
+  const { rijen, fouten: leesFouten } = leesWedstrijdenCsv(inhoud);
+  const fouten = leesFouten.map((f) => (f.regel ? `Regel ${f.regel}: ${f.melding}` : f.melding));
+  const [{ data: teams }, { data: velden }] = await Promise.all([
+    supabase.from("team").select("id, naam").eq("organisatie_id", organisatie.id),
+    supabase.from("veld").select("id, naam, locatie (naam)").eq("organisatie_id", organisatie.id),
+  ]);
+  const teamId = new Map((teams ?? []).map((t) => [naamSleutel(t.naam), t.id]));
+  const veldId = new Map<string, string | null>();
+  for (const v of velden ?? []) {
+    const locatie = (Array.isArray(v.locatie) ? v.locatie[0] : v.locatie)?.naam ?? "";
+    for (const sleutel of [naamSleutel(v.naam), naamSleutel(`${locatie} ${v.naam}`), naamSleutel(`${locatie} · ${v.naam}`)]) {
+      // Dezelfde veldnaam op twee locaties is dubbelzinnig: dan niet raden.
+      veldId.set(sleutel, veldId.has(sleutel) && veldId.get(sleutel) !== v.id ? null : v.id);
+    }
+  }
+
+  const nieuw: { thuis_team_id: string; uit_team_id: string; datum: string | null; starttijd: string | null; veld_id: string | null }[] = [];
+  for (const r of rijen) {
+    const thuis = teamId.get(naamSleutel(r.thuis));
+    const uit = teamId.get(naamSleutel(r.uit));
+    if (!thuis || !uit) {
+      fouten.push(`Regel ${r.regel}: team “${!thuis ? r.thuis : r.uit}” bestaat niet. Voeg het eerst toe bij Teams.`);
+      continue;
+    }
+    if (thuis === uit) {
+      fouten.push(`Regel ${r.regel}: ${r.thuis} speelt tegen zichzelf.`);
+      continue;
+    }
+    let veld: string | null = null;
+    if (r.veld) {
+      veld = veldId.get(naamSleutel(r.veld)) ?? null;
+      if (!veld) fouten.push(`Regel ${r.regel}: veld “${r.veld}” niet gevonden; de wedstrijd is zonder veld toegevoegd.`);
+    }
+    nieuw.push({ thuis_team_id: thuis, uit_team_id: uit, datum: r.datum, starttijd: r.starttijd, veld_id: veld });
+  }
+  if (nieuw.length === 0) return { fouten: fouten.length ? fouten : ["Er stonden geen wedstrijden in."], waarschuwingen: [] };
+
+  const ins = await schrijfIn(supabase, organisatie.id, pouleId, nieuw.flatMap((w) => [w.thuis_team_id, w.uit_team_id]));
+  if (ins.error) return { fouten: [foutmelding(ins.error)], waarschuwingen: [] };
+  const { error } = await supabase
+    .from("wedstrijd")
+    .insert(nieuw.map((w) => ({ ...w, organisatie_id: organisatie.id, fase_id: faseId, poule_id: pouleId, status: "concept" as const })));
+  if (error) return { fouten: [foutmelding(error)], waarschuwingen: [] };
+  klaar();
+  return {
+    ok: `${aantal(nieuw.length, "wedstrijd", "wedstrijden")} toegevoegd als concept. Controleer ze in het programma en publiceer ze daar.`,
+    fouten,
+    waarschuwingen: await waarschuwingenVoor(supabase, faseId),
+  };
+}
+
+// Knockout en doorstroming ------------------------------------------------------
+
+export async function maakBoom(formData: FormData) {
+  const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
+  const seeds = [...formData.entries()]
+    .filter(([k, v]) => k.startsWith("seed:") && String(v).trim() !== "")
+    .map(([k, v]) => ({ team: k.slice(5), seed: Number(v) }));
+  const nummers = seeds.map((s) => s.seed);
+  if (nummers.some((n) => !Number.isInteger(n) || n < 1) || new Set(nummers).size !== nummers.length) {
+    terugMet(pad, "fout", "Geef elk deelnemend team een eigen nummer (1 = beste).");
+  }
+  const teams = seeds.sort((a, b) => a.seed - b.seed).map((s) => s.team);
+  const res = await zetBoom(supabase, organisatie.id, tekst(formData, "bracket_id"), teams);
+  if ("fout" in res) terugMet(pad, "fout", res.fout);
+  klaar();
+  terugMet(pad, "ok", `${res.ok} Pas data en teams aan waar nodig, en publiceer dan.`);
+}
+
+export async function bevestigDoorstroming(formData: FormData) {
+  const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
+  const res = await voerDoorstromingUit(supabase, organisatie.id, tekst(formData, "fase_id"), {
+    ookMetOpenWedstrijden: vinkje(formData, "toch"),
+  });
+  if ("fout" in res) terugMet(pad, "fout", res.fout);
+  klaar();
+  terugMet(veiligPad(tekst(formData, "naar"), pad), "ok", `${res.ok} Het schema staat als concept klaar.`);
+}

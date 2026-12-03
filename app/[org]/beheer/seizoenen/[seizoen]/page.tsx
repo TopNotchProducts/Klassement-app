@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { vereisBeheerder } from "@/lib/auth";
+import { datumTekst } from "@/lib/fase";
 import { STATUS_TEKST, WEEKDAGEN } from "@/lib/seizoen";
 import { aantal } from "@/lib/tekst";
 import {
@@ -25,9 +26,6 @@ import {
   wijzigKlasse,
   wijzigSeizoen,
 } from "../acties";
-
-const datumTekst = (d: string) =>
-  new Date(`${d}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Amsterdam" });
 
 export default async function SeizoenPagina({ params, searchParams }: PageProps<"/[org]/beheer/seizoenen/[seizoen]">) {
   const { org, seizoen: seizoenId } = await params;
@@ -96,9 +94,16 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
               <Knop soort="secundair">Toevoegen</Knop>
             </form>
           )}
-          <KnopLink href={`${terug}/indelen`} className="w-full sm:w-auto">
-            Teams indelen
-          </KnopLink>
+          <div className="flex flex-wrap gap-2">
+            <KnopLink href={`${terug}/indelen`} soort="secundair" className="w-full sm:w-auto">
+              Teams indelen
+            </KnopLink>
+            {fase && (
+              <KnopLink href={`/${org}/beheer/fasen/${fase.id}`} className="w-full sm:w-auto">
+                Programma en stand
+              </KnopLink>
+            )}
+          </div>
         </Kaart>
 
         <Kaart titel="Speelmomenten">
@@ -166,7 +171,10 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
           <ul className="mb-3 flex flex-col divide-y divide-zinc-100">
             {toernooien.map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-2 py-2">
-                <span className="font-medium">{t.naam}</span>
+                <Link href={`/${org}/beheer/onderdelen/${t.id}`} className="flex min-h-11 flex-1 items-center font-medium underline-offset-2 hover:underline">
+                  {t.naam}
+                  <span className="ml-2 text-sm font-normal text-zinc-500">{t.fase.length ? "openen →" : "opzet kiezen →"}</span>
+                </Link>
                 <VerwijderKnop actie={verwijderOnderdeel} vraag={`${t.naam} verwijderen?`}>
                   <ActieVelden {...av} id={t.id} />
                 </VerwijderKnop>

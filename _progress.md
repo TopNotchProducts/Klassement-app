@@ -116,5 +116,13 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
   `lib/programma.ts` (maakToernooi, genereerProgramma, zetBoom, voerDoorstromingUit).
   `tests/toernooi.test.ts` + `tests/programma-db.test.ts`: **WAC end-to-end via een echte handmatige
   fase in de database = v_bekerstand, doorstroming 1–16/17–32 naar twee bekers** groen.
-- [ ] UI: programma genereren/schuiven/publiceren, handmatige fase + CSV, standen, toernooisjablonen,
-  bewerkbare boom, doorstroming bevestigen
+- [x] UI (2026-12-03): toernooipagina met sjabloonkeuze (`/beheer/onderdelen/[id]`), fasepagina's
+  (`/beheer/fasen/[id]`: programma/schema, stand, teams, regels, import). Genereren → concept → schuiven →
+  publiceren; handmatige invoer + CSV-import met waarschuwingen; stand met tiebreaker-uitleg en loting;
+  doorstroming bevestigen → knockouts; boom bewerkbaar (teams, datum, veld) en zelf seeden.
+- [x] E2E via de UI (Playwright, testorganisatie, opgeruimd): competitie 2 klassen genereren/schuiven/
+  publiceren; Beker volgens sjabloon 4 met WAC-regels, import van de fixture, stand = v_bekerstand,
+  doorstroming → Grote/Kleine beker; Supercup met byes en boom bewerken. Geen overloop op 360 px.
+  Screenshots: `docs/screenshots/fase-3/`.
+- [ ] **Chokepoint 5: UX-akkoord van Bart op de toernooiconfiguratie** (screenshots) ← WACHT OP BART
+- [ ] Daarna: stop voor de demo aan externe organisatoren.

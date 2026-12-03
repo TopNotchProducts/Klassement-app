@@ -1,0 +1,196 @@
+import { bepaalDoorstroming } from "@/lib/doorstroming";
+import type { Regel } from "@/lib/ranglijst";
+import { TIEBREAKER_TEKST } from "@/lib/regelset";
+import { eerste, laadStand, type StandGroep } from "@/lib/stand";
+import { aantal } from "@/lib/tekst";
+import { ActieVelden, Kaart, Knop, Leeg, Vinkje } from "@/components/ui";
+import { bevestigDoorstroming, legLotingVast } from "../../acties";
+import { FaseKop, laadFase } from "../kop";
+
+const getal = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
+
+function Tabel({ groep, gemiddeld, grenzen }: { groep: StandGroep; gemiddeld: boolean; grenzen: Set<number> }) {
+  const kolommen: { kop: string; titel: string; waarde: (r: Regel) => string; sterk?: boolean }[] = [
+    { kop: "G", titel: "Gespeeld", waarde: (r) => String(r.gespeeld) },
+    { kop: "W", titel: "Gewonnen", waarde: (r) => String(r.gewonnen) },
+    { kop: "G", titel: "Gelijk", waarde: (r) => String(r.gelijk) },
+    { kop: "V", titel: "Verloren", waarde: (r) => String(r.verloren) },
+    { kop: "Doelp.", titel: "Doelpunten voor–tegen", waarde: (r) => `${r.voor}–${r.tegen}` },
+    { kop: "+/−", titel: "Doelsaldo", waarde: (r) => (r.saldo > 0 ? `+${r.saldo}` : String(r.saldo)) },
+    { kop: "P", titel: "Punten", waarde: (r) => String(r.punten), sterk: !gemiddeld },
+    ...(gemiddeld ? [{ kop: "Gem.", titel: "Punten per wedstrijd", waarde: (r: Regel) => getal(r.gemiddelde), sterk: true }] : []),
+  ];
+  return (
+    <div className="-mx-4 overflow-x-auto sm:-mx-5">
+      <table className="w-full min-w-[34rem] text-sm">
+        <thead>
+          <tr className="border-b border-zinc-200 text-left text-zinc-500">
+            <th className="py-2 pl-4 pr-2 font-medium sm:pl-5">#</th>
+            <th className="py-2 pr-2 font-medium">Team</th>
+            {kolommen.map((k) => (
+              <th key={k.titel} title={k.titel} className="px-2 py-2 text-right font-medium last:pr-4 sm:last:pr-5">
+                <abbr title={k.titel} className="no-underline">
+                  {k.kop}
+                </abbr>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {groep.regels.map((r, i) => (
+            <tr key={r.teamId} className={`border-b ${grenzen.has(i + 1) ? "border-zinc-400" : "border-zinc-100"}`}>
+              <td className="py-2 pl-4 pr-2 tabular-nums text-zinc-500 sm:pl-5">{r.positie}</td>
+              <td className="py-2 pr-2">
+                <span className="font-medium">{r.naam}</span>
+                {r.correctie !== 0 && <span className="ml-1 text-xs text-red-700">({r.correctie > 0 ? "+" : ""}{r.correctie} pnt correctie)</span>}
+                {r.beslistDoor && r.gespeeld > 0 && <span className="block text-xs text-zinc-500">gelijk op punten{gemiddeld ? " per wedstrijd" : ""}, beslist op {TIEBREAKER_TEKST[r.beslistDoor]}</span>}
+                {r.onbeslist && r.gespeeld > 0 && <span className="block text-xs text-amber-700">staat helemaal gelijk: loting nodig</span>}
+              </td>
+              {kolommen.map((k) => (
+                <td key={k.titel} className={`px-2 py-2 text-right tabular-nums last:pr-4 sm:last:pr-5 ${k.sterk ? "font-semibold" : ""}`}>
+                  {k.waarde(r)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default async function Stand({ params, searchParams }: PageProps<"/[org]/beheer/fasen/[fase]/stand">) {
+  const { org, fase: faseId } = await params;
+  const zoek = await searchParams;
+  const data = await laadFase(org, faseId);
+  const { supabase, volgende } = data;
+  const terug = `/${org}/beheer/fasen/${faseId}/stand`;
+  const av = { org, terug };
+
+  const [stand, { data: regels }] = await Promise.all([
+    laadStand(supabase, faseId),
+    supabase
+      .from("doorstroomregel")
+      .select("id, positie_van, positie_tot, bracket (naam, wedstrijd (id)), poule (naam)")
+      .eq("van_fase_id", faseId)
+      .order("positie_van"),
+  ]);
+  if (!stand) return null;
+  const doorstroom = (regels ?? []).map((r) => ({
+    id: r.id,
+    van: r.positie_van,
+    tot: r.positie_tot,
+    naar: (eerste(r.bracket) ?? eerste(r.poule))?.naam ?? "?",
+    gevuld: (eerste(r.bracket)?.wedstrijd.length ?? 0) > 0,
+  }));
+  const uitkomst = bepaalDoorstroming(stand.groepen, doorstroom);
+  const grenzen = new Set(doorstroom.flatMap((d) => [d.tot]));
+  const gemiddeld = stand.regelset.rangschikking === "gemiddelde";
+  const uitleg = [
+    gemiddeld ? "De volgorde gaat op punten per wedstrijd" : "De volgorde gaat op punten",
+    `bij gelijke stand beslist ${stand.regelset.tiebreakers.map((t) => TIEBREAKER_TEKST[t]).join(", dan ")}`,
+  ].join("; ");
+  const alleGespeeld = stand.groepen.some((g) => g.regels.some((r) => r.gespeeld > 0));
+
+  return (
+    <>
+      <FaseKop org={org} data={data} actief="stand" zoek={zoek} />
+      <p className="mb-4 max-w-prose text-sm text-zinc-600">{uitleg}. Alleen gespeelde (bevestigde) wedstrijden tellen mee.</p>
+
+      <div className="flex flex-col gap-4">
+        {stand.groepen.map((g) => {
+          // Groepen teams die na alle tiebreakers nog gelijk staan: per groep een loting.
+          const gelijk = new Map<number, Regel[]>();
+          for (const r of g.regels) if (r.onbeslist && r.gespeeld > 0) gelijk.set(r.positie, [...(gelijk.get(r.positie) ?? []), r]);
+          return (
+            <Kaart key={g.pouleId ?? "totaal"} titel={stand.groepen.length > 1 ? g.naam : undefined}>
+              {g.regels.length === 0 ? (
+                <Leeg>Nog geen teams in {stand.groepen.length > 1 ? "deze poule" : "deze fase"}.</Leeg>
+              ) : (
+                <Tabel groep={g} gemiddeld={gemiddeld} grenzen={grenzen} />
+              )}
+              {g.waarschuwingen.map((w) => (
+                <p key={w} className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  {w}
+                </p>
+              ))}
+              {[...gelijk.values()].map((groep) => (
+                <form key={groep[0].teamId} action={legLotingVast} className="mt-3 flex flex-col gap-2 rounded-lg border border-amber-300 p-3">
+                  <ActieVelden {...av} fase_id={faseId} />
+                  <p className="font-medium">Loting voor plek {groep[0].positie}</p>
+                  <p className="text-sm text-zinc-600">Deze teams staan na alle regels gelijk. Loot (bijvoorbeeld met de hand) en vul de uitkomst in.</p>
+                  {groep.map((r, i) => (
+                    <label key={r.teamId} className="flex items-center justify-between gap-3">
+                      <span>{r.naam}</span>
+                      <input
+                        name={`lot:${r.teamId}`}
+                        type="number"
+                        min={1}
+                        max={groep.length}
+                        defaultValue={i + 1}
+                        required
+                        className="min-h-11 w-20 rounded-lg border border-zinc-300 px-2 text-center"
+                      />
+                    </label>
+                  ))}
+                  <Knop soort="secundair" className="sm:self-start">
+                    Loting vastleggen
+                  </Knop>
+                </form>
+              ))}
+            </Kaart>
+          );
+        })}
+
+        {doorstroom.length > 0 && (
+          <Kaart titel="Doorstroming">
+            <p className="mb-3 text-sm text-zinc-600">
+              {stand.open > 0
+                ? `Er ${stand.open === 1 ? "is nog 1 wedstrijd" : `zijn nog ${stand.open} wedstrijden`} niet gespeeld of bevestigd. De stand kan dus nog veranderen.`
+                : alleGespeeld
+                  ? "Alle wedstrijden zijn gespeeld. Controleer wie waarheen gaat en bevestig."
+                  : "Er is nog niet gespeeld."}
+            </p>
+            <div className="mb-4 grid gap-4 sm:grid-cols-2">
+              {uitkomst.map((u, i) => (
+                <div key={u.regel.id}>
+                  <h3 className="font-semibold">
+                    {u.regel.naar}{" "}
+                    <span className="font-normal text-zinc-500">
+                      ({stand.groepen.length > 1 ? `nr. ${u.regel.van}–${u.regel.tot} per poule` : `nr. ${u.regel.van}–${u.regel.tot}`},{" "}
+                      {aantal(u.teams.length, "team", "teams")})
+                    </span>
+                  </h3>
+                  {doorstroom[i].gevuld && <p className="text-sm text-amber-800">Heeft al een schema; dat wordt vervangen zolang er nog niet gespeeld is.</p>}
+                  <ol className="mt-1 text-sm">
+                    {u.teams.map((t, seed) => (
+                      <li key={t.teamId} className="flex justify-between gap-2 border-b border-zinc-100 py-1">
+                        <span>
+                          <span className="inline-block w-7 tabular-nums text-zinc-500">{seed + 1}.</span>
+                          {t.naam}
+                        </span>
+                        <span className="text-zinc-500">{t.herkomst}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  {[...u.blokkades, ...u.waarschuwingen].map((p) => (
+                    <p key={p} className={`mt-2 rounded-lg px-3 py-2 text-sm ${u.blokkades.includes(p) ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>
+                      {p}
+                    </p>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <form action={bevestigDoorstroming} className="flex flex-col gap-2">
+              <ActieVelden {...av} fase_id={faseId} naar={volgende ? `/${org}/beheer/fasen/${volgende.id}` : terug} />
+              {stand.open > 0 && <Vinkje name="toch" label="Toch doorgaan, ook al is nog niet alles gespeeld" />}
+              <Knop className="sm:self-start" disabled={uitkomst.some((u) => u.blokkades.length > 0)}>
+                Doorstroming bevestigen en schema maken
+              </Knop>
+            </form>
+          </Kaart>
+        )}
+      </div>
+    </>
+  );
+}
