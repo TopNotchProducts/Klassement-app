@@ -9,6 +9,7 @@ import {
   maakToernooi,
   planKnockoutRondes,
   seizoenWedstrijden,
+  verplaatsAvond,
   verplaatsWedstrijd,
   voerDoorstromingUit,
   zetBoom,
@@ -273,6 +274,18 @@ export async function verplaats(formData: FormData) {
   const { data: teams } = await supabase.from("team").select("id, naam").eq("organisatie_id", organisatie.id);
   const naam = new Map((teams ?? []).map((t) => [t.id, t.naam]));
   const res = await verplaatsWedstrijd(supabase, tekst(formData, "id"), { datum, starttijd, veldId }, (t) => naam.get(t) ?? "?");
+  if ("fout" in res) terugMet(pad, "fout", res.fout);
+  klaar();
+  terugMet(veiligPad(tekst(formData, "naar"), pad), "ok", res.ok);
+}
+
+/** Alle nog niet gespeelde wedstrijden van een speelavond naar een vrije avond. */
+export async function verplaatsHeleAvond(formData: FormData) {
+  const { supabase, pad, klaar } = await beheerActie(formData);
+  const van = tekst(formData, "van");
+  const naar = tekst(formData, "nieuwe_datum") || tekst(formData, "andere_datum");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(van) || !/^\d{4}-\d{2}-\d{2}$/.test(naar)) terugMet(pad, "fout", "Kies een datum.");
+  const res = await verplaatsAvond(supabase, tekst(formData, "fase_id"), van, naar);
   if ("fout" in res) terugMet(pad, "fout", res.fout);
   klaar();
   terugMet(veiligPad(tekst(formData, "naar"), pad), "ok", res.ok);

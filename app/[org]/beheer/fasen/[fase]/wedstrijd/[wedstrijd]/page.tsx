@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { datumKop } from "@/lib/fase";
 import { eerste } from "@/lib/stand";
-import { avondSlots } from "@/lib/programma";
-import { controleerVerplaatsing } from "@/lib/verplaatsen";
+import { avondSlots, seizoenWedstrijden } from "@/lib/programma";
+import { controleerVerplaatsing, ruilOpties, type PlanWedstrijd } from "@/lib/verplaatsen";
 import { ActieVelden, Invoer, Kaart, Keuze, Knop, Leeg, Melding, PaginaKop, VerwijderKnop } from "@/components/ui";
 import { verplaats, verwijderWedstrijd, wijzigWedstrijd } from "../../../acties";
 import { laadFase, laadVelden } from "../../kop";
@@ -47,8 +47,9 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
   // Verplaatsen: de tijdslots van de gekozen avond (standaard de huidige), met wat er staat.
   const avond = (typeof zoek.avond === "string" && /^\d{4}-\d{2}-\d{2}$/.test(zoek.avond) ? zoek.avond : null) ?? w.datum;
   const veldNaam = new Map(velden.map((v) => [v.id, v.naam]));
+  const metRonde = zoek.ruilen === "1";
   const keuzes =
-    verplaatsbaar && avond
+    verplaatsbaar && avond && !metRonde
       ? await avondSlots(supabase, faseId, avond).then(({ slots, alle }) =>
           slots.map((slot) => {
             const uitkomst = controleerVerplaatsing(w, slot, alle, (t) => teamNaam.get(t) ?? "?");
@@ -57,6 +58,9 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
           }),
         )
       : [];
+  // Ruilen met een andere speelronde: alleen de wedstrijden waarbij niemand dubbel komt te staan.
+  const ruilen: PlanWedstrijd[] = verplaatsbaar && metRonde && w.datum ? ruilOpties(w, await seizoenWedstrijden(supabase, faseId)) : [];
+  const naarSlot = (x: PlanWedstrijd) => `${x.datum}|${x.starttijd?.slice(0, 5)}|${x.veld_id}`;
 
   return (
     <>
@@ -74,7 +78,43 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
         }
       />
       <Melding zoek={zoek} />
-      {verplaatsbaar && (
+      {verplaatsbaar && metRonde && (
+        <Kaart titel="Ruilen met een andere speelronde" className="mb-4">
+          <p className="mb-3 text-zinc-600">
+            Deze wedstrijd ruilt van plek met een wedstrijd op een andere avond. Alleen wedstrijden waarbij geen team twee keer op een
+            avond komt te staan, staan hieronder.
+          </p>
+          {ruilen.length === 0 ? (
+            <Leeg>Er is geen wedstrijd op een andere avond waarmee deze wedstrijd kan ruilen.</Leeg>
+          ) : (
+            <ul className="flex flex-col divide-y divide-zinc-100 border-y border-zinc-100">
+              {ruilen.map((x) => (
+                <li key={x.id} className="flex min-h-12 items-center gap-3 py-1.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm text-zinc-500">
+                      {datumKop(x.datum!)} ·{" "}
+                      <span className="whitespace-nowrap">
+                        {x.starttijd?.slice(0, 5)} · {veldNaam.get(x.veld_id ?? "") ?? "?"}
+                      </span>
+                    </span>
+                    <span className="block sm:inline">{naamVan(x.thuis_team_id) ?? "?"}</span>
+                    <span className="hidden text-zinc-400 sm:inline"> – </span>
+                    <span className="block sm:inline">{naamVan(x.uit_team_id) ?? "?"}</span>
+                  </span>
+                  <form action={verplaats}>
+                    <ActieVelden {...av} id={w.id} slot={naarSlot(x)} />
+                    <Knop soort="secundair">Ruilen</Knop>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link href={`${basis}/wedstrijd/${wedstrijdId}`} className="mt-3 inline-flex min-h-11 items-center text-zinc-600 underline">
+            Terug naar tijdslots kiezen
+          </Link>
+        </Kaart>
+      )}
+      {verplaatsbaar && !metRonde && (
         <Kaart titel="Verplaatsen" className="mb-4">
           <form method="get" className="mb-3 flex flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1">
@@ -113,6 +153,11 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
                 </li>
               ))}
             </ul>
+          )}
+          {w.datum && (
+            <Link href={`${basis}/wedstrijd/${wedstrijdId}?ruilen=1`} className="mt-3 inline-flex min-h-11 items-center text-zinc-600 underline">
+              Ruilen met een wedstrijd op een andere avond
+            </Link>
           )}
         </Kaart>
       )}

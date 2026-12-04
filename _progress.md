@@ -146,5 +146,10 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
     "+ toevoegen" overal onder de lijst; tiebreakernotitie per team weg uit de stand;
     knockout: alleen de winnaar vet, "Zestiende finale".
   - 265+ tests groen, e2e opnieuw (WAC-stand nog steeds gelijk), screenshots vervangen.
+- [x] Ronde 3 (verplaatsen, 2026-12-04): "Ruilen met een andere speelronde" op de bewerkpagina (alleen
+    toegestane ruilen; A–B ↔ A–C als B en C vrij zijn), "Avond verplaatsen" per speeldag (in één keer
+    naar een ingestelde vrije datum of de eerste speelavond na de laatste ronde; uitgesteld → gepland).
+    273 tests groen, e2e `scratchpad/e2e/avond.mjs`, screenshots 19–21. Bevinding: bij een zuivere
+    round-robin met precies één vrij team per avond is ruilen tussen rondes nooit mogelijk.
 - [ ] **Chokepoint 5: UX-akkoord van Bart op de toernooiconfiguratie** (nieuwe screenshots) ← WACHT OP BART
 - [ ] Daarna: stop voor de demo aan externe organisatoren.

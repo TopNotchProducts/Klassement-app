@@ -62,3 +62,36 @@ export function controleerVerplaatsing(
   }
   return { ok: true, ruilMet };
 }
+
+/**
+ * Wedstrijden op andere avonden waarmee `w` kan ruilen. Als bijna iedereen elke avond speelt,
+ * zijn dat vooral wedstrijden van een van de twee teams waarvan de tegenstander op de avond van
+ * `w` vrij is (A–B ruilt met A–C als B op de andere avond en C op de eerste avond vrij is).
+ */
+export function ruilOpties(w: PlanWedstrijd, alle: PlanWedstrijd[]): PlanWedstrijd[] {
+  return alle
+    .filter((x) => x.id !== w.id && x.datum && x.datum !== w.datum && x.starttijd && x.veld_id)
+    .filter((x) => {
+      const u = controleerVerplaatsing(w, { datum: x.datum!, starttijd: tijd(x.starttijd)!, veldId: x.veld_id! }, alle);
+      return u.ok && u.ruilMet?.id === x.id;
+    })
+    .sort((a, b) => a.datum!.localeCompare(b.datum!) || tijd(a.starttijd)!.localeCompare(tijd(b.starttijd)!));
+}
+
+/**
+ * Vrije avonden om een hele speelavond naartoe te verplaatsen: de ingestelde vrije datums (zonder
+ * wedstrijden, vanaf `vanaf`) en de eerste speeldatum na de laatste wedstrijd van het seizoen.
+ * `speeldatums` zijn de datums uit de speelmomenten, oplopend.
+ */
+export function vrijeAvonden(
+  zonder: string[],
+  speeldatums: string[],
+  alle: PlanWedstrijd[],
+  vanaf: string,
+): { datum: string; soort: "vrij" | "na_laatste" }[] {
+  const bezet = new Set(alle.map((x) => x.datum).filter((d): d is string => !!d));
+  const laatste = [...bezet].sort().at(-1) ?? vanaf;
+  const vrij = [...new Set(zonder)].filter((d) => d >= vanaf && !bezet.has(d)).sort();
+  const na = speeldatums.find((d) => d > laatste && d >= vanaf && !bezet.has(d) && !vrij.includes(d));
+  return [...vrij.map((datum) => ({ datum, soort: "vrij" as const })), ...(na ? [{ datum: na, soort: "na_laatste" as const }] : [])];
+}

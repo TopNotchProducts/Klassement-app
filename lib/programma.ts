@@ -10,7 +10,8 @@ import { plan, plusDagen, roundRobin, slots, slotSleutel, type Speelmoment, type
 import type { Structuur } from "./sjabloon";
 import { laadStand } from "./stand";
 import { aantal } from "./tekst";
-import { controleerVerplaatsing, type Doel, type PlanWedstrijd } from "./verplaatsen";
+import { leesRegelset } from "./regelset";
+import { controleerVerplaatsing, vrijeAvonden, type Doel, type PlanWedstrijd } from "./verplaatsen";
 
 type Client = SupabaseClient<Database>;
 type Resultaat = { fout: string } | { ok: string };
@@ -85,7 +86,7 @@ async function seizoenPlanning(supabase: Client, faseId: string) {
   const seizoenId = (Array.isArray(fase?.onderdeel) ? fase.onderdeel[0] : fase?.onderdeel)?.seizoen_id;
   const [{ data: momenten }, { data: onderdelen }] = await Promise.all([
     supabase.from("speelmoment").select("weekdag, datum, starttijden, velden").eq("seizoen_id", seizoenId!),
-    supabase.from("onderdeel").select("id, vorm, fase (id)").eq("seizoen_id", seizoenId!),
+    supabase.from("onderdeel").select("id, vorm, fase (id, regelset)").eq("seizoen_id", seizoenId!),
   ]);
   const faseIds = (onderdelen ?? []).flatMap((o) => o.fase.map((f) => f.id));
   const onderdeelVan = new Map((onderdelen ?? []).flatMap((o) => o.fase.map((f) => [f.id, o] as const)));
@@ -94,7 +95,9 @@ async function seizoenPlanning(supabase: Client, faseId: string) {
     .select("id, fase_id, status, datum, starttijd, veld_id, thuis_team_id, uit_team_id")
     .in("fase_id", faseIds)
     .not("datum", "is", null);
-  return { momenten: (momenten ?? []) as Speelmoment[], gepland: gepland ?? [], onderdeelVan };
+  // Ingestelde datums zonder wedstrijden (planning van alle fasen in het seizoen).
+  const zonder = (onderdelen ?? []).flatMap((o) => o.fase.flatMap((f) => leesRegelset(f.regelset).planning.zonder));
+  return { momenten: (momenten ?? []) as Speelmoment[], gepland: gepland ?? [], onderdeelVan, zonder };
 }
 
 /**
@@ -451,4 +454,37 @@ export async function avondSlots(supabase: Client, faseId: string, van: string, 
     ),
     alle: gepland,
   };
+}
+
+const VERPLAATSBAAR = ["concept", "gepland", "uitgesteld"] as const;
+
+/** De wedstrijden van een speelavond (alle onderdelen) en de vrije avonden waar ze heen kunnen. */
+export async function avondVerplaatsen(supabase: Client, faseId: string, datum: string, vanaf: string) {
+  const { momenten, gepland, zonder } = await seizoenPlanning(supabase, faseId);
+  const opAvond = gepland.filter((w) => w.datum === datum);
+  const laatste = [...gepland.map((w) => w.datum!)].sort().at(-1) ?? vanaf;
+  const speeldatums = [...new Set(slots(momenten, plusDagen(laatste, 1), plusDagen(laatste, 120)).map((s) => s.datum))].sort();
+  return {
+    wedstrijden: opAvond,
+    verplaatsbaar: opAvond.filter((w) => (VERPLAATSBAAR as readonly string[]).includes(w.status)),
+    keuzes: vrijeAvonden(zonder, speeldatums, gepland, vanaf),
+  };
+}
+
+/**
+ * Alle wedstrijden van een speelavond die nog niet gespeeld zijn in één keer naar een andere
+ * datum, op dezelfde tijd en hetzelfde veld. Alleen naar een avond zonder wedstrijden, zodat er
+ * nooit een team dubbel staat. Uitgestelde wedstrijden worden weer gepland.
+ */
+export async function verplaatsAvond(supabase: Client, faseId: string, van: string, naar: string): Promise<Resultaat> {
+  if (van === naar) return { fout: "Kies een andere datum." };
+  const { gepland } = await seizoenPlanning(supabase, faseId);
+  if (gepland.some((w) => w.datum === naar)) return { fout: "Op die datum staan al wedstrijden. Kies een vrije avond." };
+  const ids = gepland.filter((w) => w.datum === van && (VERPLAATSBAAR as readonly string[]).includes(w.status)).map((w) => w.id);
+  if (ids.length === 0) return { fout: "Op deze avond staan geen wedstrijden die nog verplaatst kunnen worden." };
+  const { error } = await supabase.from("wedstrijd").update({ datum: naar }).in("id", ids);
+  if (error) return { fout: foutmelding(error) };
+  const { error: status } = await supabase.from("wedstrijd").update({ status: "gepland" }).in("id", ids).eq("status", "uitgesteld");
+  if (status) return { fout: foutmelding(status) };
+  return { ok: `${aantal(ids.length, "wedstrijd", "wedstrijden")} verplaatst.` };
 }

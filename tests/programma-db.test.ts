@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { genereerProgramma, lootProgramma, maakToernooi, planKnockoutRondes, verplaatsWedstrijd, voerDoorstromingUit, zetBoom } from "@/lib/programma";
+import { avondVerplaatsen, genereerProgramma, lootProgramma, maakToernooi, planKnockoutRondes, verplaatsAvond, verplaatsWedstrijd, voerDoorstromingUit, zetBoom } from "@/lib/programma";
 import { vasteKans } from "@/lib/loting";
 import { bouwStructuur } from "@/lib/sjabloon";
 import { laadStand } from "@/lib/stand";
@@ -274,5 +274,18 @@ describe.skipIf(!heeftDatabase)("programma en toernooien (database)", () => {
     expect(Object.fromEntries(tijden.data!.map((w) => [w.id, w.starttijd!.slice(0, 5)]))).toEqual({ [a.id]: "20:00", [b.id]: "19:00" });
     // Naar een vrije avond: verplaatst.
     expect(await verplaatsWedstrijd(db, a.id, { datum: "2027-02-12", starttijd: "19:00", veldId: veld }, naam)).toEqual({ ok: "De wedstrijd is verplaatst." });
+
+    // Een hele avond: alleen naar een avond zonder wedstrijden; de vrijdag na de laatste ronde wordt voorgesteld.
+    const avond = await avondVerplaatsen(db, fasen[0].id, "2027-02-19", "2027-01-01");
+    expect(avond.verplaatsbaar).toHaveLength(2);
+    expect(avond.keuzes).toEqual([{ datum: expect.any(String), soort: "na_laatste" }]); // andere onderdelen spelen tot in mei
+    expect(await verplaatsAvond(db, fasen[0].id, "2027-02-19", "2027-02-26")).toEqual({ fout: "Op die datum staan al wedstrijden. Kies een vrije avond." });
+    await db.from("wedstrijd").update({ status: "uitgesteld" }).eq("fase_id", fasen[0].id).eq("datum", "2027-02-19");
+    expect(await verplaatsAvond(db, fasen[0].id, "2027-02-19", "2027-03-05")).toEqual({ ok: "2 wedstrijden verplaatst." });
+    const { data: verplaatst } = await db.from("wedstrijd").select("datum, status").eq("fase_id", fasen[0].id).eq("datum", "2027-03-05");
+    expect(verplaatst).toEqual([
+      { datum: "2027-03-05", status: "gepland" },
+      { datum: "2027-03-05", status: "gepland" },
+    ]);
   }, 120_000);
 });

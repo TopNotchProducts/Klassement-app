@@ -233,7 +233,10 @@ van meerdere organisaties.
     de eigen klasse, of één uit elke andere klasse), snel invoerscherm en CSV-import, met
     waarschuwingen (geen blokkades) bij dubbele tegenstanders of ongelijke aantallen.
   - **Wedstrijd verplaatsen:** een tijdslot kiezen (bewerkpagina) of slepen (groot scherm).
-    Een bezet slot betekent ruilen. Nooit twee wedstrijden voor één team op één avond.
+    Een bezet slot betekent ruilen. Nooit twee wedstrijden voor één team op één avond. "Ruilen
+    met een andere speelronde" toont alleen de ruilen die mogen. Een hele avond verplaatsen kan
+    in één keer, alleen naar een avond zonder wedstrijden (een ingestelde vrije datum of de
+    eerste speelavond na de laatste ronde).
   - Knockoutrondes inplannen per datum; meerdere rondes op één avond mag (halve finale en
     finale), de latere ronde start na de vorige.
   - Toernooi draaien: doorstroming bevestigen → knockout genereren.
