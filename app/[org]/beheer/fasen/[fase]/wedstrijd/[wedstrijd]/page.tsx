@@ -4,7 +4,7 @@ import { datumKop, morgenIso } from "@/lib/fase";
 import { eerste } from "@/lib/stand";
 import { andereDatumOpties, dagSlots } from "@/lib/programma";
 import { controleerVerplaatsing, RUIL_FILTERS, ruilFilter, type Doel, type PlanWedstrijd, type RuilFilter } from "@/lib/verplaatsen";
-import { ActieVelden, Invoer, Kaart, Keuze, KlapKaart, Knop, KnopLink, Leeg, Melding, PaginaKop, VerwijderKnop } from "@/components/ui";
+import { ActieVelden, Invoer, Kaart, Keuze, KlapKaart, Knop, KnopLink, Leeg, Melding, PaginaKop, Schakelaar, VerwijderKnop } from "@/components/ui";
 import { verplaats, verwijderWedstrijd, wijzigWedstrijd } from "../../../acties";
 import { laadFase, laadVelden } from "../../kop";
 import { knockoutNamen, StatusLabel, WEDSTRIJD_VELDEN, type Wedstrijd } from "../../wedstrijden";
@@ -68,9 +68,10 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
   const opties = anderedatum ? await andereDatumOpties(supabase, faseId, w, morgenIso()) : null;
   // Filters voor ruilen (aan/uit via de URL, zonder JavaScript): ?f=teams,klasse
   const metKlassen = fase.poules.length > 1;
-  const filterKeuzes = (Object.keys(RUIL_FILTERS) as RuilFilter[]).filter((f) => f !== "klasse" || metKlassen);
+  const filterKeuzes = Object.keys(RUIL_FILTERS) as RuilFilter[];
+  const beschikbaar = (f: RuilFilter) => f !== "klasse" || metKlassen;
   const filters = new Set(
-    (typeof zoek.f === "string" ? zoek.f.split(",") : []).filter((f): f is RuilFilter => (filterKeuzes as string[]).includes(f)),
+    (typeof zoek.f === "string" ? zoek.f.split(",") : []).filter((f): f is RuilFilter => (filterKeuzes as string[]).includes(f) && beschikbaar(f as RuilFilter)),
   );
   const ruilen = opties ? ruilFilter(w, opties.ruilen, filters) : [];
   const filterLink = (f: RuilFilter) => {
@@ -146,19 +147,16 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
         <Kaart titel="Naar een andere datum" className="mb-4">
           <p className="mb-3 text-zinc-600">Alleen de mogelijkheden waarbij geen team twee keer op een dag speelt.</p>
           <h3 className="mb-1 font-medium text-zinc-900">Ruilen met een wedstrijd op een andere dag</h3>
-          <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Filters">
+          <div className="mb-2 grid sm:grid-cols-2 sm:gap-x-6" role="group" aria-label="Filters">
             {filterKeuzes.map((f) => (
-              <Link
+              <Schakelaar
                 key={f}
+                label={RUIL_FILTERS[f]}
+                aan={filters.has(f)}
                 href={filterLink(f)}
-                aria-pressed={filters.has(f)}
-                className={`inline-flex min-h-11 items-center rounded-full border px-3 text-sm ${
-                  filters.has(f) ? "border-[var(--merk)] bg-[var(--merk)] text-white" : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
-                }`}
-              >
-                {filters.has(f) ? "✓ " : ""}
-                {RUIL_FILTERS[f]}
-              </Link>
+                uit={!beschikbaar(f)}
+                hulp={!beschikbaar(f) ? (fase.poules.length === 1 ? "Er is maar één klasse." : "Deze fase heeft geen klassen.") : undefined}
+              />
             ))}
           </div>
           <p className="mb-2 text-sm text-zinc-500">

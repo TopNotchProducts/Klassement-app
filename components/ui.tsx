@@ -221,3 +221,38 @@ export function ActieVelden({ org, terug, ...extra }: { org: string; terug: stri
     </>
   );
 }
+
+/**
+ * Aan/uit-schakelaar als link (werkt zonder JavaScript: de link zet de keuze in de URL).
+ * Niet beschikbaar: blijft zichtbaar, grijs, met de reden eronder. Opties verdwijnen nooit.
+ */
+export function Schakelaar({ label, aan, href, uit, hulp }: { label: string; aan: boolean; href: string; uit?: boolean; hulp?: string }) {
+  const baan = (
+    <span
+      aria-hidden
+      className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition ${aan && !uit ? "bg-[var(--merk)]" : "bg-zinc-300"}`}
+    >
+      <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${aan && !uit ? "left-[1.375rem]" : "left-0.5"}`} />
+    </span>
+  );
+  const tekst = (
+    <span className="min-w-0">
+      <span className="block">{label}</span>
+      {hulp && <span className="block text-sm text-zinc-500">{hulp}</span>}
+    </span>
+  );
+  if (uit) {
+    return (
+      <span role="switch" aria-checked={false} aria-disabled className="flex min-h-11 cursor-not-allowed items-center gap-3 py-1 text-zinc-400">
+        {baan}
+        {tekst}
+      </span>
+    );
+  }
+  return (
+    <Link href={href} role="switch" aria-checked={aan} className="flex min-h-11 items-center gap-3 rounded-lg py-1 text-zinc-800 hover:bg-zinc-50">
+      {baan}
+      {tekst}
+    </Link>
+  );
+}

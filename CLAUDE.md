@@ -126,6 +126,8 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
 - **UI-patroon beheer:** toevoegen via “+ X toevoegen” (klapt het formulier open, ónder de
   lijst die het aanvult); wijzigen via een regel met “wijzigen” (formulier over de volle
   breedte). Wedstrijden bewerk je op een eigen pagina, niet inline.
+  Knoppen en keuzes verdwijnen nooit: wat (nog) niet kan, staat uitgeschakeld (grijs) met de
+  reden erbij, zodat een scherm er altijd hetzelfde uitziet. Aan/uit-keuzes zijn schakelaars.
 - **Enums/types:** lowercase snake_case in de database. De weergavetekst komt uit het
   sportprofiel.
 

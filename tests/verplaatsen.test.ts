@@ -86,6 +86,9 @@ describe("ruilen met een andere speelronde", () => {
     expect(met("tijd")).toEqual(["5"]);
     expect(met("veld")).toEqual(["6"]);
     expect(met("teams", "klasse")).toEqual([]);
+    // Een latere knockoutronde zonder teams is geen ruiloptie.
+    const leeg = { ...w("7", "2027-01-29", "19:00:00", "v1", "", ""), thuis_team_id: null, uit_team_id: null };
+    expect(ruilOpties(a, [...meer, leeg]).map((x) => x.id)).toEqual(["5", "6"]);
   });
 
   it("met de andere wedstrijd tussen dezelfde teams kan het altijd", () => {

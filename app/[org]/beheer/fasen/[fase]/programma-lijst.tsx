@@ -35,11 +35,16 @@ export function ProgrammaLijst({ dagen, basis }: { dagen: LijstDag[]; basis: str
         <section key={dag.datum ?? "zonder"} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
             <h2 className="text-lg font-semibold text-zinc-900">{dag.datum ? datumKop(dag.datum) : "Nog zonder datum"}</h2>
-            {dag.datum && dag.velden.some((v) => v.wedstrijden.some(verplaatsbaar)) && (
-              <Link href={`${basis}/speeldag/${dag.datum}`} className="inline-flex min-h-11 items-center text-sm text-zinc-600 underline">
-                Speeldag verplaatsen
-              </Link>
-            )}
+            {dag.datum &&
+              (dag.velden.some((v) => v.wedstrijden.some(verplaatsbaar)) ? (
+                <Link href={`${basis}/speeldag/${dag.datum}`} className="inline-flex min-h-11 items-center text-sm text-zinc-600 underline">
+                  Speeldag verplaatsen
+                </Link>
+              ) : (
+                <span aria-disabled className="inline-flex min-h-11 cursor-not-allowed items-center text-sm text-zinc-400" title="Alles op deze dag is al gespeeld">
+                  Speeldag verplaatsen
+                </span>
+              ))}
           </div>
           <div className="flex flex-col gap-3">
             {dag.velden.map((veld) => (

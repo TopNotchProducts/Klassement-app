@@ -71,7 +71,8 @@ export function controleerVerplaatsing(
  */
 export function ruilOpties(w: PlanWedstrijd, alle: PlanWedstrijd[]): PlanWedstrijd[] {
   return alle
-    .filter((x) => x.id !== w.id && x.datum && x.datum !== w.datum && x.starttijd && x.veld_id)
+    // Niet met een wedstrijd waarvan de teams nog niet bekend zijn (een latere knockoutronde).
+    .filter((x) => x.id !== w.id && x.datum && x.datum !== w.datum && x.starttijd && x.veld_id && x.thuis_team_id && x.uit_team_id)
     .filter((x) => {
       const u = controleerVerplaatsing(w, { datum: x.datum!, starttijd: tijd(x.starttijd)!, veldId: x.veld_id! }, alle);
       return u.ok && u.ruilMet?.id === x.id;

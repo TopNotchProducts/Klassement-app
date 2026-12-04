@@ -109,30 +109,43 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
                 {!heeftSchema && " Kies de speeldagen bij Speelschema om de wedstrijden meteen in te plannen; anders krijgen ze nog geen datum."}
                 {wedstrijden.length > 0 && " Het huidige concept wordt vervangen."}
               </p>
-              {klassenHier.size >= 2 && (
-                <fieldset className="flex flex-col gap-1">
-                  <legend className="mb-1 text-sm font-medium text-zinc-800">Tegenstanders</legend>
-                  {[
-                    { id: "modus-vrij", waarde: "willekeurig", label: "Willekeurig", hulp: "Ook uit de eigen klasse." },
-                    { id: "modus-eigen", waarde: "eigen_klasse", label: "Alleen uit de eigen klasse", hulp: undefined },
-                    { id: "modus-andere", waarde: "andere_klasse", label: "Niet uit de eigen klasse", hulp: undefined },
-                    {
-                      id: "modus-elke",
-                      waarde: "elke_andere_klasse",
-                      label: "Eén uit elke andere klasse",
-                      hulp: `Met ${klassenHier.size} klassen speelt elk team ${klassenHier.size - 1} wedstrijden.`,
-                    },
-                  ].map((m) => (
-                    <label key={m.id} className="flex min-h-11 items-start gap-3 py-1">
-                      <input type="radio" id={m.id} name="modus" value={m.waarde} defaultChecked={m.waarde === "willekeurig"} className="mt-1 size-5 accent-[var(--merk)]" />
+              <fieldset className="flex flex-col gap-1">
+                <legend className="mb-1 text-sm font-medium text-zinc-800">Tegenstanders</legend>
+                {[
+                  { id: "modus-vrij", waarde: "willekeurig", label: "Willekeurig", hulp: "Ook uit de eigen klasse.", klassen: false },
+                  { id: "modus-eigen", waarde: "eigen_klasse", label: "Alleen uit de eigen klasse", hulp: undefined, klassen: true },
+                  { id: "modus-andere", waarde: "andere_klasse", label: "Niet uit de eigen klasse", hulp: undefined, klassen: true },
+                  {
+                    id: "modus-elke",
+                    waarde: "elke_andere_klasse",
+                    label: "Eén uit elke andere klasse",
+                    hulp: klassenHier.size >= 2 ? `Met ${klassenHier.size} klassen speelt elk team ${klassenHier.size - 1} wedstrijden.` : undefined,
+                    klassen: true,
+                  },
+                ].map((m) => {
+                  const uit = m.klassen && klassenHier.size < 2;
+                  return (
+                    <label key={m.id} className={`flex min-h-11 items-start gap-3 py-1 ${uit ? "cursor-not-allowed text-zinc-400" : ""}`}>
+                      <input
+                        type="radio"
+                        id={m.id}
+                        name="modus"
+                        value={m.waarde}
+                        defaultChecked={m.waarde === "willekeurig"}
+                        disabled={uit}
+                        className="mt-1 size-5 accent-[var(--merk)]"
+                      />
                       <span>
                         {m.label}
-                        {m.hulp && <span className="block text-sm text-zinc-500">{m.hulp}</span>}
+                        {m.hulp && !uit && <span className="block text-sm text-zinc-500">{m.hulp}</span>}
                       </span>
                     </label>
-                  ))}
-                </fieldset>
-              )}
+                  );
+                })}
+                {klassenHier.size < 2 && (
+                  <p className="text-sm text-zinc-500">De keuzes met klassen kunnen pas als de teams in een competitie met meerdere klassen zijn ingedeeld.</p>
+                )}
+              </fieldset>
               <div className="per-team">
                 <Invoer label="Wedstrijden per team" name="per_team" type="number" min={1} max={Math.max(1, aantalTeams - 1)} defaultValue={3} inputMode="numeric" />
               </div>

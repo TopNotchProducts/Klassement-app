@@ -86,18 +86,20 @@ export function ConceptBalk({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {inplannen && !knockout && (
+        {!knockout && (
           <form action={herplan}>
             <ActieVelden {...av} fase_id={faseId} />
-            <Knop soort={geblokkeerd ? "primair" : "secundair"}>{geblokkeerd ? "Inplannen" : "Opnieuw inplannen"}</Knop>
+            <Knop soort={geblokkeerd ? "primair" : "secundair"} disabled={!inplannen} className="disabled:cursor-not-allowed disabled:opacity-40">
+              {geblokkeerd ? "Inplannen" : "Opnieuw inplannen"}
+            </Knop>
           </form>
         )}
-        {!geblokkeerd && (
-          <form action={publiceer}>
-            <ActieVelden {...av} fase_id={faseId} />
-            <Knop>Publiceren</Knop>
-          </form>
-        )}
+        <form action={publiceer}>
+          <ActieVelden {...av} fase_id={faseId} />
+          <Knop disabled={geblokkeerd} className="disabled:cursor-not-allowed disabled:opacity-40">
+            Publiceren
+          </Knop>
+        </form>
         <VerwijderKnop actie={verwijderConcept} vraag="Alle conceptwedstrijden van deze fase verwijderen?">
           <ActieVelden {...av} fase_id={faseId} />
         </VerwijderKnop>
