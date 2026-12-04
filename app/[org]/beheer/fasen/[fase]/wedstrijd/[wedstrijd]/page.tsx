@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { datumKop, morgenIso } from "@/lib/fase";
 import { eerste } from "@/lib/stand";
 import { andereDatumOpties, dagSlots } from "@/lib/programma";
-import { controleerVerplaatsing, type Doel, type PlanWedstrijd } from "@/lib/verplaatsen";
+import { controleerVerplaatsing, RUIL_FILTERS, ruilFilter, type Doel, type PlanWedstrijd, type RuilFilter } from "@/lib/verplaatsen";
 import { ActieVelden, Invoer, Kaart, Keuze, KlapKaart, Knop, KnopLink, Leeg, Melding, PaginaKop, VerwijderKnop } from "@/components/ui";
 import { verplaats, verwijderWedstrijd, wijzigWedstrijd } from "../../../acties";
 import { laadFase, laadVelden } from "../../kop";
@@ -66,6 +66,20 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
         )
       : [];
   const opties = anderedatum ? await andereDatumOpties(supabase, faseId, w, morgenIso()) : null;
+  // Filters voor ruilen (aan/uit via de URL, zonder JavaScript): ?f=teams,klasse
+  const metKlassen = fase.poules.length > 1;
+  const filterKeuzes = (Object.keys(RUIL_FILTERS) as RuilFilter[]).filter((f) => f !== "klasse" || metKlassen);
+  const filters = new Set(
+    (typeof zoek.f === "string" ? zoek.f.split(",") : []).filter((f): f is RuilFilter => (filterKeuzes as string[]).includes(f)),
+  );
+  const ruilen = opties ? ruilFilter(w, opties.ruilen, filters) : [];
+  const filterLink = (f: RuilFilter) => {
+    const nieuw = new Set(filters);
+    if (nieuw.has(f)) nieuw.delete(f);
+    else nieuw.add(f);
+    return `${hier}?verplaats=ander${nieuw.size ? `&f=${[...nieuw].join(",")}` : ""}`;
+  };
+  const pouleNaam = new Map(fase.poules.map((p) => [p.id, p.naam]));
 
   const regelTeams = (x: Pick<PlanWedstrijd, "thuis_team_id" | "uit_team_id">) => (
     <>
@@ -132,15 +146,36 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
         <Kaart titel="Naar een andere datum" className="mb-4">
           <p className="mb-3 text-zinc-600">Alleen de mogelijkheden waarbij geen team twee keer op een dag speelt.</p>
           <h3 className="mb-1 font-medium text-zinc-900">Ruilen met een wedstrijd op een andere dag</h3>
-          {opties.ruilen.length === 0 ? (
-            <p className="mb-4 text-sm text-zinc-500">Er is geen wedstrijd waarmee deze wedstrijd kan ruilen.</p>
+          <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Filters">
+            {filterKeuzes.map((f) => (
+              <Link
+                key={f}
+                href={filterLink(f)}
+                aria-pressed={filters.has(f)}
+                className={`inline-flex min-h-11 items-center rounded-full border px-3 text-sm ${
+                  filters.has(f) ? "border-[var(--merk)] bg-[var(--merk)] text-white" : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
+                }`}
+              >
+                {filters.has(f) ? "✓ " : ""}
+                {RUIL_FILTERS[f]}
+              </Link>
+            ))}
+          </div>
+          <p className="mb-2 text-sm text-zinc-500">
+            {ruilen.length === opties.ruilen.length ? `${opties.ruilen.length} mogelijk` : `${ruilen.length} van ${opties.ruilen.length} mogelijk`}
+          </p>
+          {ruilen.length === 0 ? (
+            <p className="mb-4 text-sm text-zinc-500">
+              {opties.ruilen.length ? "Geen wedstrijd die bij deze filters past." : "Er is geen wedstrijd waarmee deze wedstrijd kan ruilen."}
+            </p>
           ) : (
             <ul className="mb-4 flex flex-col divide-y divide-zinc-100 border-y border-zinc-100">
-              {opties.ruilen.map((x) => (
+              {ruilen.map((x) => (
                 <li key={x.id} className="flex min-h-12 items-center gap-3 py-1.5">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-zinc-500">
                       {datumKop(x.datum!)} · <span className="whitespace-nowrap">{tijdVeld(x.starttijd, x.veld_id)}</span>
+                      {metKlassen && x.poule_id && ` · ${pouleNaam.get(x.poule_id) ?? "andere klasse"}`}
                     </span>
                     {regelTeams(x)}
                   </span>

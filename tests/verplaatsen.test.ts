@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { controleerVerplaatsing, ruilOpties, vrijeDagen, vrijePlekken, type PlanWedstrijd } from "@/lib/verplaatsen";
+import { controleerVerplaatsing, ruilFilter, ruilOpties, vrijeDagen, vrijePlekken, type PlanWedstrijd } from "@/lib/verplaatsen";
 
 const w = (id: string, datum: string, starttijd: string, veld: string, thuis: string, uit: string, status = "gepland"): PlanWedstrijd => ({
   id,
@@ -73,11 +73,19 @@ describe("ruilen met een andere speelronde", () => {
     expect(ruilOpties(rondes[0], rondes).map((x) => x.id)).toEqual(["3"]);
   });
 
-  it("geen ruil met een wedstrijd van twee andere teams, ook als dat zou mogen", () => {
-    // I–J (avond 2) zou met A–B kunnen ruilen (I, J vrij op avond 1; A, B vrij op avond 2), maar het is een ander duo.
-    const meer = [w("1", "2027-01-08", "19:00:00", "v1", "A", "B"), w("5", "2027-01-15", "19:00:00", "v1", "I", "J")];
-    expect(controleerVerplaatsing(meer[0], { datum: "2027-01-15", starttijd: "19:00", veldId: "v1" }, meer)).toMatchObject({ ok: true });
-    expect(ruilOpties(meer[0], meer)).toEqual([]);
+  it("ook met een wedstrijd van twee andere teams; filters op teams, klasse, tijd en veld", () => {
+    // I–J (avond 2) kan met A–B ruilen: I, J vrij op avond 1; A, B vrij op avond 2.
+    const a = { ...w("1", "2027-01-08", "19:00:00", "v1", "A", "B"), poule_id: "k1" };
+    const ij = { ...w("5", "2027-01-15", "19:00:00", "v2", "I", "J"), poule_id: "k1" };
+    const ac = { ...w("6", "2027-01-22", "20:00:00", "v1", "A", "C"), poule_id: "k2" };
+    const meer = [a, ij, ac];
+    expect(ruilOpties(a, meer).map((x) => x.id)).toEqual(["5", "6"]);
+    const met = (...f: ("teams" | "klasse" | "tijd" | "veld")[]) => ruilFilter(a, [ij, ac], new Set(f)).map((x) => x.id);
+    expect(met("teams")).toEqual(["6"]);
+    expect(met("klasse")).toEqual(["5"]);
+    expect(met("tijd")).toEqual(["5"]);
+    expect(met("veld")).toEqual(["6"]);
+    expect(met("teams", "klasse")).toEqual([]);
   });
 
   it("met de andere wedstrijd tussen dezelfde teams kan het altijd", () => {

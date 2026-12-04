@@ -64,20 +64,43 @@ export function controleerVerplaatsing(
 }
 
 /**
- * Wedstrijden op andere dagen waarmee `w` (A–B) kan ruilen. Alleen wedstrijden waarin A of B ook
- * speelt (A–C, of de andere A–B): dan verhuist er geen ander duo mee. A–B ↔ A–C mag als B op de
- * andere dag en C op de dag van A–B vrij is.
+ * Wedstrijden op andere dagen waarmee `w` (A–B) kan ruilen zonder dat een team twee keer op een
+ * dag speelt. A–B ↔ A–C mag als B op de andere dag en C op de dag van A–B vrij is; met een
+ * wedstrijd van twee andere teams (X–Y) als X en Y vrij zijn op de dag van A–B en A en B op de
+ * andere dag. Het beheer filtert daarna (zie `ruilFilter`).
  */
 export function ruilOpties(w: PlanWedstrijd, alle: PlanWedstrijd[]): PlanWedstrijd[] {
-  const eigen = [w.thuis_team_id, w.uit_team_id].filter(Boolean);
   return alle
     .filter((x) => x.id !== w.id && x.datum && x.datum !== w.datum && x.starttijd && x.veld_id)
-    .filter((x) => eigen.some((t) => t === x.thuis_team_id || t === x.uit_team_id))
     .filter((x) => {
       const u = controleerVerplaatsing(w, { datum: x.datum!, starttijd: tijd(x.starttijd)!, veldId: x.veld_id! }, alle);
       return u.ok && u.ruilMet?.id === x.id;
     })
     .sort((a, b) => a.datum!.localeCompare(b.datum!) || tijd(a.starttijd)!.localeCompare(tijd(b.starttijd)!));
+}
+
+export const RUIL_FILTERS = {
+  teams: "Met een van deze teams",
+  klasse: "Zelfde klasse",
+  tijd: "Zelfde tijd",
+  veld: "Zelfde veld",
+} as const;
+export type RuilFilter = keyof typeof RUIL_FILTERS;
+
+/** Filtert ruilopties: alleen met een van de twee teams, in dezelfde klasse/poule, op dezelfde tijd of hetzelfde veld. */
+export function ruilFilter<T extends PlanWedstrijd & { poule_id?: string | null }>(
+  w: PlanWedstrijd & { poule_id?: string | null },
+  opties: T[],
+  aan: Set<RuilFilter>,
+): T[] {
+  const eigen = [w.thuis_team_id, w.uit_team_id].filter(Boolean);
+  return opties.filter(
+    (x) =>
+      (!aan.has("teams") || eigen.some((t) => t === x.thuis_team_id || t === x.uit_team_id)) &&
+      (!aan.has("klasse") || x.poule_id === w.poule_id) &&
+      (!aan.has("tijd") || tijd(x.starttijd) === tijd(w.starttijd)) &&
+      (!aan.has("veld") || x.veld_id === w.veld_id),
+  );
 }
 
 /**

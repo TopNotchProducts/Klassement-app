@@ -241,8 +241,8 @@ van meerdere organisaties.
   - **Publiceren** (poule- en lotingfase) kan pas als elke conceptwedstrijd een datum heeft.
   - **Wedstrijd verplaatsen** (bewerkpagina, geen slepen): eerst de tijdslots van dezelfde dag
     (een bezet slot betekent ruilen), dan "Naar een andere datum" met alleen wat mag: ruilen
-    met een wedstrijd van hetzelfde onderdeel waarin een van beide teams speelt (A–B ↔ A–C),
-    of een vrije plek op een dag waarop beide teams vrij zijn. Zelf datum en tijd invullen staat dichtgeklapt daaronder. Nooit twee wedstrijden
+    met een wedstrijd van hetzelfde onderdeel (filters aan/uit: met een van deze teams, zelfde
+    klasse, tijd of veld), of een vrije plek op een dag waarop beide teams vrij zijn. Zelf datum en tijd invullen staat dichtgeklapt daaronder. Nooit twee wedstrijden
     voor één team op één dag. Een hele speeldag verplaatsen kan in één keer, alleen naar een
     dag zonder wedstrijden (een ingestelde vrije datum of de eerste speeldag na de laatste ronde).
   - Knockoutrondes inplannen per datum; meerdere rondes op één avond mag (halve finale en

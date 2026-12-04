@@ -98,7 +98,7 @@ async function seizoenPlanning(supabase: Client, faseId: string) {
   const onderdeelVan = new Map((onderdelen ?? []).flatMap((o) => o.fase.map((f) => [f.id, o] as const)));
   const { data: gepland } = await supabase
     .from("wedstrijd")
-    .select("id, fase_id, status, datum, starttijd, veld_id, thuis_team_id, uit_team_id")
+    .select("id, fase_id, poule_id, status, datum, starttijd, veld_id, thuis_team_id, uit_team_id")
     .in("fase_id", faseIds)
     .not("datum", "is", null);
   const alle = gepland ?? [];
@@ -577,7 +577,7 @@ export async function andereDatumOpties(supabase: Client, faseId: string, w: Pla
   const naLaatste = plekken.find((p) => p.datum > laatste);
   const vrij = new Set(zonder);
   return {
-    ruilen: ruilOpties(w, gepland).filter((x) => x.datum! >= vanaf && onderdeelVan.get((x as PlanWedstrijd & { fase_id: string }).fase_id)?.id === eigen?.id),
+    ruilen: (ruilOpties(w, gepland) as typeof gepland).filter((x) => x.datum! >= vanaf && onderdeelVan.get(x.fase_id)?.id === eigen?.id),
     plekken: [...plekken.filter((p) => p.datum <= laatste), ...(naLaatste ? [naLaatste] : [])].map((slot) => ({
       slot,
       soort: vrij.has(slot.datum) ? ("vrij" as const) : slot.datum > laatste ? ("na_laatste" as const) : null,
