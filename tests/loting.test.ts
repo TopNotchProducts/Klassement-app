@@ -99,6 +99,15 @@ describe("loting met klassen", () => {
   const lijst = teams(35);
   const klasse = new Map(lijst.map((t, i) => [t, i < 9 ? "A" : i < 18 ? "B" : i < 27 ? "C" : "D"]));
 
+  it("alleen uit de eigen klasse", () => {
+    for (const zaad of [1, 2]) {
+      const paringen = lootWedstrijden(lijst, 3, { kans: vasteKans(zaad), klasse, modus: "eigen_klasse" });
+      expect(paringen.length).toBeGreaterThanOrEqual(51);
+      expect(paringen.every((p) => klasse.get(p.thuis) === klasse.get(p.uit))).toBe(true);
+      expect(new Set(paringen.map((p) => sleutel(p.thuis, p.uit))).size).toBe(paringen.length);
+    }
+  });
+
   it("niet uit de eigen klasse", () => {
     for (const zaad of [1, 2, 3]) {
       const paringen = lootWedstrijden(lijst, 3, { kans: vasteKans(zaad), klasse, modus: "andere_klasse" });

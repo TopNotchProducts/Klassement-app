@@ -5,16 +5,19 @@ import { foutmelding } from "@/lib/fouten";
 import { terugMet, veiligPad } from "@/lib/navigatie";
 import {
   genereerProgramma,
+  herplanConcept,
   lootProgramma,
   maakToernooi,
+  periodeUitPlanning,
   planKnockoutRondes,
   seizoenWedstrijden,
-  verplaatsAvond,
+  verplaatsSpeeldag,
   verplaatsWedstrijd,
   voerDoorstromingUit,
   zetBoom,
 } from "@/lib/programma";
 import { leesRegelset, regelsetSchema, TIEBREAKERS, type Tiebreaker } from "@/lib/regelset";
+import { LOTING_MODI, type LotingModus } from "@/lib/loting";
 import { bouwStructuur, SJABLONEN, type Sjabloon } from "@/lib/sjabloon";
 import { controleerWedstrijden, leesWedstrijdenCsv, naamSleutel } from "@/lib/wedstrijdcsv";
 import { aantal } from "@/lib/tekst";
@@ -32,11 +35,13 @@ export async function kiesSjabloon(formData: FormData) {
   }));
   const onderdeelId = tekst(formData, "onderdeel_id");
   const { data: onderdeel } = await supabase.from("onderdeel").select("naam").eq("id", onderdeelId).maybeSingle();
+  // Een competitie heeft alleen knockouts (play-offs) als dat gekozen is; anders tellen ingevulde regels niet.
+  const zonderPlayoffs = sjabloon === "competitie" && tekst(formData, "playoffs") !== "ja";
   const { structuur, fout } = bouwStructuur({
     sjabloon,
-    poules: tekst(formData, "poules").split(/\r?\n/),
+    poules: Number(tekst(formData, "aantal_poules")),
     keer: Number(tekst(formData, "keer_tegen_elkaar")) || 1,
-    knockouts,
+    knockouts: zonderPlayoffs ? [] : knockouts,
     standaardNaam: onderdeel?.naam,
   });
   if (!structuur) terugMet(pad, "fout", fout ?? "Controleer de keuzes.");
@@ -126,56 +131,101 @@ export async function legLotingVast(formData: FormData) {
 
 // Programma ---------------------------------------------------------------------
 
-/** Eerste speeldag en datums zonder wedstrijden uit het formulier (vinkjes en nieuwe datums heten allebei `zonder`). */
-function leesPlanning(formData: FormData) {
-  const van = tekst(formData, "van");
-  const zonder = [...new Set(formData.getAll("zonder").map(String).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
-  return { van, zonder };
+type Db = Awaited<ReturnType<typeof beheerActie>>["supabase"];
+const isDatum = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+/** Fase met zijn vorm (competitie/toernooi) en bewaarde planning. */
+async function faseMetPlanning(supabase: Db, faseId: string) {
+  const { data } = await supabase.from("fase").select("regelset, onderdeel (vorm)").eq("id", faseId).single();
+  const onderdeel = Array.isArray(data?.onderdeel) ? data.onderdeel[0] : data?.onderdeel;
+  const regelset = leesRegelset(data?.regelset);
+  return { regelset, vorm: (onderdeel?.vorm ?? "toernooi") as "competitie" | "toernooi" };
 }
 
-/** De planningskeuzes bewaren in de regelset van de fase, zodat ze er de volgende keer weer staan. */
-async function bewaarPlanning(supabase: Awaited<ReturnType<typeof beheerActie>>["supabase"], faseId: string, planning: { van: string; zonder: string[] }) {
-  const { data } = await supabase.from("fase").select("regelset").eq("id", faseId).single();
-  const regelset = { ...leesRegelset(data?.regelset), planning: { begindatum: planning.van || undefined, zonder: planning.zonder } };
-  await supabase.from("fase").update({ regelset }).eq("id", faseId);
+/**
+ * Het speelschema van een fase wijzigen (`doe`):
+ * - `begin`: wekelijks vanaf de eerste speeldag (`van`);
+ * - `zonder_erbij` / `zonder_weg`: een datum zonder wedstrijden (wekelijks);
+ * - `dag_erbij` / `dag_weg`: een gekozen speeldag;
+ * - `geen_competitie`: of de competitie de speeldagen van dit toernooi overslaat (vinkje).
+ */
+export async function wijzigPlanning(formData: FormData) {
+  const { supabase, pad, klaar } = await beheerActie(formData);
+  const faseId = tekst(formData, "fase_id");
+  const doe = tekst(formData, "doe");
+  const datum = tekst(formData, "datum");
+  const { regelset } = await faseMetPlanning(supabase, faseId);
+  const p = { ...regelset.planning };
+  const zonderDubbel = (l: string[]) => [...new Set(l)].sort();
+  if (["begin", "zonder_erbij", "zonder_weg", "dag_erbij", "dag_weg"].includes(doe) && doe !== "begin" && !isDatum(datum)) {
+    terugMet(pad, "fout", "Kies een datum.");
+  }
+  if (doe === "begin") {
+    const van = tekst(formData, "van");
+    if (!isDatum(van)) terugMet(pad, "fout", "Kies de eerste speeldag.");
+    Object.assign(p, { schema: "wekelijks", begindatum: van });
+  } else if (doe === "zonder_erbij") Object.assign(p, { schema: "wekelijks", zonder: zonderDubbel([...p.zonder, datum]) });
+  else if (doe === "zonder_weg") p.zonder = p.zonder.filter((d) => d !== datum);
+  else if (doe === "dag_erbij") Object.assign(p, { schema: "data", datums: zonderDubbel([...p.datums, datum]) });
+  else if (doe === "dag_weg") p.datums = p.datums.filter((d) => d !== datum);
+  else if (doe === "geen_competitie") p.geen_competitie = vinkje(formData, "geen_competitie");
+  else terugMet(pad, "fout", "Onbekende wijziging.");
+  const { error } = await supabase.from("fase").update({ regelset: { ...regelset, planning: p } }).eq("id", faseId);
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  terugMet(pad, "ok", "Het speelschema is bijgewerkt.");
 }
 
-const nietGeplandTekst = (n: number) => `${aantal(n, "wedstrijd past", "wedstrijden passen")} niet in de speelmomenten; die staan onderaan zonder datum.`;
+const nietGeplandTekst = (n: number) => `${aantal(n, "wedstrijd past", "wedstrijden passen")} niet op de speeldagen; die staan onderaan zonder datum.`;
 
 export async function genereer(formData: FormData) {
   const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
   const faseId = tekst(formData, "fase_id");
-  const planning = leesPlanning(formData);
-  if (!planning.van) terugMet(pad, "fout", "Kies de eerste speeldag.");
-  await bewaarPlanning(supabase, faseId, planning);
-  const res = await genereerProgramma(supabase, organisatie.id, faseId, { van: planning.van, zonder: planning.zonder });
+  const { regelset, vorm } = await faseMetPlanning(supabase, faseId);
+  const periode = periodeUitPlanning(regelset.planning, vorm);
+  if (!periode) terugMet(pad, "fout", "Vul eerst het speelschema in: de eerste speeldag of de speeldagen.");
+  const res = await genereerProgramma(supabase, organisatie.id, faseId, periode);
   if ("fout" in res) terugMet(pad, "fout", res.fout);
   klaar();
-  terugMet(pad, "ok", res.nietGepland ? `${res.ok} ${nietGeplandTekst(res.nietGepland)}` : `${res.ok} Controleer en verschuif waar nodig, en publiceer dan.`);
+  terugMet(pad, "ok", res.nietGepland ? `${res.ok} ${nietGeplandTekst(res.nietGepland)}` : `${res.ok} Controleer en verplaats waar nodig, en publiceer dan.`);
 }
 
-/** Loting voor een fase met losse wedstrijden; plant meteen in als er een eerste speeldag is gekozen. */
+/** Loting voor een fase met losse wedstrijden; plant meteen in op het speelschema als dat er is. */
 export async function loot(formData: FormData) {
   const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
   const faseId = tekst(formData, "fase_id");
-  const planning = leesPlanning(formData);
   const modus = tekst(formData, "modus");
-  await bewaarPlanning(supabase, faseId, planning);
+  const { regelset, vorm } = await faseMetPlanning(supabase, faseId);
+  const periode = periodeUitPlanning(regelset.planning, vorm);
   const { data: teams } = await supabase.from("team").select("id, naam").eq("organisatie_id", organisatie.id);
   const naam = new Map((teams ?? []).map((t) => [t.id, t.naam]));
   const res = await lootProgramma(supabase, organisatie.id, faseId, {
     perTeam: Number(tekst(formData, "per_team")),
-    periode: planning.van ? { van: planning.van, zonder: planning.zonder } : null,
-    modus: modus === "andere_klasse" || modus === "elke_andere_klasse" ? modus : "willekeurig",
+    periode,
+    modus: (LOTING_MODI as readonly string[]).includes(modus) ? (modus as LotingModus) : "willekeurig",
     naam: (id) => naam.get(id) ?? "?",
   });
   if ("fout" in res) terugMet(pad, "fout", res.fout);
   klaar();
-  terugMet(
-    pad,
-    "ok",
-    [res.ok, ...(res.meldingen ?? []), res.nietGepland ? nietGeplandTekst(res.nietGepland) : "Controleer en verschuif waar nodig, en publiceer dan."].join(" "),
-  );
+  const slot = !periode
+    ? "Ze hebben nog geen datum: kies de speeldagen bij Speelschema en plan ze dan in."
+    : res.nietGepland
+      ? nietGeplandTekst(res.nietGepland)
+      : "Controleer en verplaats waar nodig, en publiceer dan.";
+  terugMet(pad, "ok", [res.ok, ...(res.meldingen ?? []), slot].join(" "));
+}
+
+/** Het concept opnieuw over het speelschema verdelen, met dezelfde paringen. */
+export async function herplan(formData: FormData) {
+  const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
+  const faseId = tekst(formData, "fase_id");
+  const { regelset, vorm } = await faseMetPlanning(supabase, faseId);
+  const periode = periodeUitPlanning(regelset.planning, vorm);
+  if (!periode) terugMet(pad, "fout", "Vul eerst het speelschema in: de eerste speeldag of de speeldagen.");
+  const res = await herplanConcept(supabase, organisatie.id, faseId, periode);
+  if ("fout" in res) terugMet(pad, "fout", res.fout);
+  klaar();
+  terugMet(pad, "ok", res.nietGepland ? `${res.ok} ${nietGeplandTekst(res.nietGepland)}` : res.ok);
 }
 
 /** Knockoutrondes inplannen: per ronde een datum (veld ronde_<n>). */
@@ -199,6 +249,12 @@ export async function planKnockout(formData: FormData) {
 
 export async function publiceer(formData: FormData) {
   const { supabase, pad, klaar } = await beheerActie(formData);
+  const faseId = tekst(formData, "fase_id");
+  const { data: fase } = await supabase.from("fase").select("type").eq("id", faseId).single();
+  if (fase?.type !== "knockout") {
+    const { count } = await supabase.from("wedstrijd").select("id", { count: "exact", head: true }).eq("fase_id", faseId).eq("status", "concept").is("datum", null);
+    if (count) terugMet(pad, "fout", `${aantal(count, "wedstrijd heeft", "wedstrijden hebben")} nog geen datum. Plan ze eerst in.`);
+  }
   const { data, error } = await supabase
     .from("wedstrijd")
     .update({ status: "gepland" })
@@ -238,7 +294,7 @@ export async function wijzigWedstrijd(formData: FormData) {
     }
   }
   if (datum) {
-    // Nooit twee wedstrijden voor één team op dezelfde avond.
+    // Nooit twee wedstrijden voor één team op dezelfde dag.
     const { data: w } = await supabase.from("wedstrijd").select("fase_id, thuis_team_id, uit_team_id").eq("id", id).single();
     const teams = [wijziging.thuis_team_id ?? w?.thuis_team_id, wijziging.uit_team_id ?? w?.uit_team_id].filter(Boolean);
     const alle = w ? await seizoenWedstrijden(supabase, w.fase_id) : [];
@@ -246,7 +302,7 @@ export async function wijzigWedstrijd(formData: FormData) {
     if (dubbel) {
       const t = teams.find((t) => t === dubbel.thuis_team_id || t === dubbel.uit_team_id)!;
       const { data: team } = await supabase.from("team").select("naam").eq("id", t).single();
-      terugMet(pad, "fout", `${team?.naam ?? "Een van de teams"} speelt die avond al.`);
+      terugMet(pad, "fout", `${team?.naam ?? "Een van de teams"} speelt die dag al.`);
     }
   }
   if (datum && starttijd && veld) {
@@ -279,13 +335,13 @@ export async function verplaats(formData: FormData) {
   terugMet(veiligPad(tekst(formData, "naar"), pad), "ok", res.ok);
 }
 
-/** Alle nog niet gespeelde wedstrijden van een speelavond naar een vrije avond. */
-export async function verplaatsHeleAvond(formData: FormData) {
+/** Alle nog niet gespeelde wedstrijden van een speeldag naar een vrije dag. */
+export async function verplaatsHeleSpeeldag(formData: FormData) {
   const { supabase, pad, klaar } = await beheerActie(formData);
   const van = tekst(formData, "van");
   const naar = tekst(formData, "nieuwe_datum") || tekst(formData, "andere_datum");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(van) || !/^\d{4}-\d{2}-\d{2}$/.test(naar)) terugMet(pad, "fout", "Kies een datum.");
-  const res = await verplaatsAvond(supabase, tekst(formData, "fase_id"), van, naar);
+  const res = await verplaatsSpeeldag(supabase, tekst(formData, "fase_id"), van, naar);
   if ("fout" in res) terugMet(pad, "fout", res.fout);
   klaar();
   terugMet(veiligPad(tekst(formData, "naar"), pad), "ok", res.ok);

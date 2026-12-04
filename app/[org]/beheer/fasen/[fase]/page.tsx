@@ -2,10 +2,11 @@ import Link from "next/link";
 import { rondeNaam } from "@/lib/knockout";
 import { aantal } from "@/lib/tekst";
 import { ActieVelden, Invoer, Kaart, Keuze, KlapKaart, Knop, Leeg, Toevoegen } from "@/components/ui";
-import { avondSlots, klassenVanSeizoen } from "@/lib/programma";
+import { competitieOverslaat, klassenVanSeizoen, periodeUitPlanning, speeldagInfo } from "@/lib/programma";
+import { speelschema } from "@/lib/regelset";
 import { genereer, loot, maakBoom, planKnockout, voegWedstrijdToe } from "../acties";
 import { FaseKop, laadFase, laadVelden } from "./kop";
-import { PlanningVelden } from "./planning";
+import { Speelschema } from "./planning";
 import { Boom, ConceptBalk, WEDSTRIJD_VELDEN, WedstrijdLijst, type Wedstrijd } from "./wedstrijden";
 
 /** Programma van een fase: genereren (poules), invoeren (losse wedstrijden) of het schema (knockout). */
@@ -22,7 +23,7 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
       supabase.from("wedstrijd").select(WEDSTRIJD_VELDEN).eq("fase_id", faseId),
       supabase.from("team").select("id, naam").eq("organisatie_id", organisatie.id).order("naam"),
       laadVelden(data),
-      supabase.from("seizoen").select("startdatum, speelmoment (id), onderdeel (vorm, fase (id, wedstrijd (datum)))").eq("id", seizoen.id).single(),
+      supabase.from("seizoen").select("startdatum, speelmoment (id)").eq("id", seizoen.id).single(),
       supabase.from("inschrijving").select("poule_id, team_id").in("poule_id", fase.poules.map((p) => p.id)),
       // Brackets die gevuld worden door de doorstroming van een eerdere fase.
       supabase.from("doorstroomregel").select("naar_bracket_id, van_fase_id").in("naar_bracket_id", fase.brackets.map((b) => b.id)),
@@ -36,41 +37,45 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
   const alGepubliceerd = wedstrijden.some((w) => w.status !== "concept");
   const heeftSpeelmomenten = (seizoenData?.speelmoment ?? []).length > 0;
   const aantalTeams = [...teamsPerPoule.values()].reduce((a, b) => a + b, 0);
-  // Avonden van toernooien: een competitie slaat die bij het genereren over.
-  const toernooiAvonden = [
-    ...new Set(
-      (seizoenData?.onderdeel ?? [])
-        .filter((o) => o.vorm === "toernooi")
-        .flatMap((o) => o.fase.filter((f) => f.id !== faseId).flatMap((f) => f.wedstrijd.map((w) => w.datum)))
-        .filter((d): d is string => !!d),
-    ),
-  ].sort();
-  // Tijdslots van de avonden in het programma: doelen om wedstrijden naartoe te slepen.
-  const datums = wedstrijden.map((w) => w.datum).filter((d): d is string => !!d).sort();
-  const planbord = fase.type !== "knockout" && datums.length ? await avondSlots(supabase, faseId, datums[0], datums[datums.length - 1]) : { slots: [], alle: [] };
   const klassen = fase.type === "handmatig" ? await klassenVanSeizoen(supabase, faseId) : null;
   const klassenHier = new Set((inschrijvingen ?? []).map((i) => klassen?.klasse.get(i.team_id)).filter(Boolean));
-  const planningVelden = (verplicht: boolean) => (
-    <PlanningVelden
-      planning={fase.regelset.planning}
-      standaardBegin={seizoenData?.startdatum ?? ""}
-      verplicht={verplicht}
-      overslaan={onderdeel.vorm === "competitie" ? toernooiAvonden : []}
-    />
-  );
+  // Speelschema (poule- en lotingfase): wekelijks of op gekozen speeldagen.
+  const metSchema = fase.type !== "knockout";
+  const planning = fase.regelset.planning;
+  const schema = speelschema(planning, onderdeel.vorm);
+  const heeftSchema = periodeUitPlanning(planning, onderdeel.vorm) !== null;
+  const [overslaan, dagInfo] = metSchema
+    ? await Promise.all([
+        onderdeel.vorm === "competitie" ? competitieOverslaat(supabase, faseId) : Promise.resolve([]),
+        speeldagInfo(supabase, faseId, planning.datums),
+      ])
+    : [[], new Map<string, { competitie: number; slots: number }>()];
+  const schemaUitleg = schema === "data" ? "over de gekozen speeldagen" : "wekelijks over de speelmomenten";
 
   return (
     <>
       <FaseKop org={org} data={data} actief="programma" zoek={zoek} />
-      <ConceptBalk wedstrijden={wedstrijden} faseId={faseId} av={av} />
+      <ConceptBalk wedstrijden={wedstrijden} faseId={faseId} av={av} knockout={fase.type === "knockout"} inplannen={heeftSchema} />
+      {metSchema && (
+        <Speelschema
+          av={av}
+          faseId={faseId}
+          planning={planning}
+          schema={schema}
+          standaardBegin={seizoenData?.startdatum ?? ""}
+          overslaan={overslaan}
+          dagInfo={dagInfo}
+          toernooi={onderdeel.vorm === "toernooi"}
+          dicht={wedstrijden.length > 0}
+        />
+      )}
 
       {fase.type === "poule" && !alGepubliceerd && (
         <KlapKaart titel={wedstrijden.length ? "Opnieuw genereren" : "Programma genereren"} dicht={wedstrijden.length > 0} className="mb-4">
           <p className="mb-3 text-sm text-zinc-600">
             Iedereen speelt {fase.regelset.keer_tegen_elkaar === 1 ? "één keer" : `${fase.regelset.keer_tegen_elkaar} keer`} tegen iedereen in
             de eigen {onderdeel.vorm === "competitie" ? "klasse" : "poule"} ({fase.poules.map((p) => `${p.naam}: ${aantal(teamsPerPoule.get(p.id) ?? 0, "team", "teams")}`).join(", ")}). De
-            wedstrijden worden verdeeld over de speelmomenten: elk team hooguit één keer per avond, en vroeg en laat eerlijk verdeeld. Het
-            programma loopt door tot alle wedstrijden zijn ingepland.
+            wedstrijden worden {schemaUitleg} verdeeld: elk team hooguit één keer per dag, en vroeg en laat eerlijk verdeeld.
             {wedstrijden.length > 0 && " Het huidige concept wordt vervangen."}
           </p>
           {(seizoenData?.speelmoment ?? []).length === 0 ? (
@@ -80,8 +85,10 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
           ) : (
             <form action={genereer} className="flex flex-col gap-3">
               <ActieVelden {...av} fase_id={faseId} />
-              {planningVelden(true)}
-              <Knop className="sm:self-start">{wedstrijden.length ? "Opnieuw genereren" : "Genereren"}</Knop>
+              {!heeftSchema && <p className="text-sm text-amber-800">Vul eerst het speelschema hierboven in.</p>}
+              <Knop className="sm:self-start" disabled={!heeftSchema}>
+                {wedstrijden.length ? "Opnieuw genereren" : "Genereren"}
+              </Knop>
             </form>
           )}
         </KlapKaart>
@@ -98,7 +105,8 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
               <ActieVelden {...av} fase_id={faseId} />
               <p className="text-sm text-zinc-600">
                 Elk van de {aantalTeams} teams krijgt tegenstanders door loting, nooit twee keer dezelfde. Per ronde speelt elk team één keer.
-                {heeftSpeelmomenten && " De wedstrijden worden verdeeld over de speelmomenten: elk team hooguit één keer per avond."}
+                {heeftSpeelmomenten && heeftSchema && ` De wedstrijden worden ${schemaUitleg} verdeeld: elk team hooguit één keer per dag.`}
+                {!heeftSchema && " Kies de speeldagen bij Speelschema om de wedstrijden meteen in te plannen; anders krijgen ze nog geen datum."}
                 {wedstrijden.length > 0 && " Het huidige concept wordt vervangen."}
               </p>
               {klassenHier.size >= 2 && (
@@ -106,6 +114,7 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
                   <legend className="mb-1 text-sm font-medium text-zinc-800">Tegenstanders</legend>
                   {[
                     { id: "modus-vrij", waarde: "willekeurig", label: "Willekeurig", hulp: "Ook uit de eigen klasse." },
+                    { id: "modus-eigen", waarde: "eigen_klasse", label: "Alleen uit de eigen klasse", hulp: undefined },
                     { id: "modus-andere", waarde: "andere_klasse", label: "Niet uit de eigen klasse", hulp: undefined },
                     {
                       id: "modus-elke",
@@ -127,7 +136,6 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
               <div className="per-team">
                 <Invoer label="Wedstrijden per team" name="per_team" type="number" min={1} max={Math.max(1, aantalTeams - 1)} defaultValue={3} inputMode="numeric" />
               </div>
-              {heeftSpeelmomenten && planningVelden(false)}
               <Knop className="sm:self-start">{wedstrijden.length ? "Opnieuw loten" : "Loten"}</Knop>
             </form>
           )}
@@ -166,7 +174,7 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
                     <form action={planKnockout} className="mt-2 flex flex-col gap-3">
                       <ActieVelden {...av} bracket_id={b.id} />
                       <p className="text-sm text-zinc-600">
-                        Kies per ronde een datum. Tijden en velden komen uit de speelmomenten. Twee rondes op dezelfde avond (zoals halve finale
+                        Kies per ronde een datum. Tijden en velden komen uit de speelmomenten. Twee rondes op dezelfde dag (zoals halve finale
                         en finale) kan: de latere ronde begint pas na de vorige.
                       </p>
                       <div className="grid gap-3 sm:grid-cols-2">
@@ -231,9 +239,6 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
           velden={velden}
           pouleNaam={fase.poules.length > 1 ? pouleNaam : undefined}
           basis={terug}
-          slots={planbord.slots}
-          alle={planbord.alle}
-          av={av}
         />
       )}
       {fase.type === "handmatig" && (

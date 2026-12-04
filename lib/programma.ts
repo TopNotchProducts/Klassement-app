@@ -6,12 +6,12 @@ import { bepaalDoorstroming } from "./doorstroming";
 import { foutmelding } from "./fouten";
 import { bouwKnockout, planKnockout } from "./knockout";
 import { lootWedstrijden, lotingVerslag, type LotingModus } from "./loting";
-import { plan, plusDagen, roundRobin, slots, slotSleutel, type Speelmoment, type TePlannen } from "./roundrobin";
+import { plan, plusDagen, roundRobin, slots, slotSleutel, type Slot, type Speelmoment, type TePlannen } from "./roundrobin";
 import type { Structuur } from "./sjabloon";
 import { laadStand } from "./stand";
 import { aantal } from "./tekst";
-import { leesRegelset } from "./regelset";
-import { controleerVerplaatsing, vrijeAvonden, type Doel, type PlanWedstrijd } from "./verplaatsen";
+import { leesRegelset, speelschema, type Planning } from "./regelset";
+import { controleerVerplaatsing, ruilOpties, vrijeDagen, vrijePlekken, type Doel, type PlanWedstrijd } from "./verplaatsen";
 
 type Client = SupabaseClient<Database>;
 type Resultaat = { fout: string } | { ok: string };
@@ -71,10 +71,16 @@ export async function maakToernooi(supabase: Client, organisatieId: string, onde
   return { ok: "De opzet is aangemaakt." };
 }
 
-/** Planningsperiode: vanaf `van`, zonder de datums in `zonder`. Het einde volgt uit het aantal wedstrijden. */
-export interface Periode {
-  van: string;
-  zonder?: string[];
+/**
+ * Planningsperiode: wekelijks vanaf `van` zonder de datums in `zonder` (het einde volgt uit het
+ * aantal wedstrijden), of alleen op de gekozen speeldagen `datums`.
+ */
+export type Periode = { van: string; zonder?: string[] } | { datums: string[] };
+
+/** De periode volgens het bewaarde speelschema van een fase; null als dat nog niet is ingevuld. */
+export function periodeUitPlanning(planning: Planning, vorm: "competitie" | "toernooi"): Periode | null {
+  if (speelschema(planning, vorm) === "data") return planning.datums.length ? { datums: planning.datums } : null;
+  return planning.begindatum ? { van: planning.begindatum, zonder: planning.zonder } : null;
 }
 
 /** Zo ver vooruit wordt hooguit gepland (ruim een seizoen). */
@@ -86,7 +92,7 @@ async function seizoenPlanning(supabase: Client, faseId: string) {
   const seizoenId = (Array.isArray(fase?.onderdeel) ? fase.onderdeel[0] : fase?.onderdeel)?.seizoen_id;
   const [{ data: momenten }, { data: onderdelen }] = await Promise.all([
     supabase.from("speelmoment").select("weekdag, datum, starttijden, velden").eq("seizoen_id", seizoenId!),
-    supabase.from("onderdeel").select("id, vorm, fase (id, regelset)").eq("seizoen_id", seizoenId!),
+    supabase.from("onderdeel").select("id, vorm, fase (id, type, volgorde, regelset)").eq("seizoen_id", seizoenId!),
   ]);
   const faseIds = (onderdelen ?? []).flatMap((o) => o.fase.map((f) => f.id));
   const onderdeelVan = new Map((onderdelen ?? []).flatMap((o) => o.fase.map((f) => [f.id, o] as const)));
@@ -95,9 +101,48 @@ async function seizoenPlanning(supabase: Client, faseId: string) {
     .select("id, fase_id, status, datum, starttijd, veld_id, thuis_team_id, uit_team_id")
     .in("fase_id", faseIds)
     .not("datum", "is", null);
+  const alle = gepland ?? [];
   // Ingestelde datums zonder wedstrijden (planning van alle fasen in het seizoen).
   const zonder = (onderdelen ?? []).flatMap((o) => o.fase.flatMap((f) => leesRegelset(f.regelset).planning.zonder));
-  return { momenten: (momenten ?? []) as Speelmoment[], gepland: gepland ?? [], onderdeelVan, zonder };
+  // Dagen die de competitie overslaat: de speeldagen van toernooien die dat vragen (standaard aan),
+  // en de dagen waarop zo'n toernooi al wedstrijden heeft. Een toernooi met alleen een knockout
+  // (zoals een supercup) houdt de competitie niet tegen; die wedstrijd neemt alleen een tijdslot in.
+  const competitieVrij = new Map<string, string>(); // datum → naam van het onderdeel
+  for (const o of onderdelen ?? []) {
+    if (o.vorm !== "toernooi") continue;
+    const hoofd = [...o.fase].sort((a, b) => a.volgorde - b.volgorde).find((f) => f.type !== "knockout");
+    if (!hoofd) continue;
+    const planning = leesRegelset(hoofd.regelset).planning;
+    if (!planning.geen_competitie) continue;
+    const eigen = new Set(o.fase.map((f) => f.id));
+    const dagen = [...(speelschema(planning, "toernooi") === "data" ? planning.datums : []), ...alle.filter((w) => eigen.has(w.fase_id)).map((w) => w.datum!)];
+    for (const d of dagen) competitieVrij.set(d, o.id);
+  }
+  return { momenten: (momenten ?? []) as Speelmoment[], gepland: alle, onderdeelVan, zonder, competitieVrij };
+}
+
+/** Datums die een competitie overslaat (zie seizoenPlanning), oplopend. */
+export async function competitieOverslaat(supabase: Client, faseId: string): Promise<string[]> {
+  const { competitieVrij, onderdeelVan } = await seizoenPlanning(supabase, faseId);
+  const eigen = onderdeelVan.get(faseId)?.id;
+  return [...competitieVrij].filter(([, o]) => o !== eigen).map(([d]) => d).sort();
+}
+
+/**
+ * Per gekozen speeldag van een toernooi: hoeveel competitiewedstrijden er al staan en hoeveel
+ * tijdslots de speelmomenten die dag hebben (0 = geen speelmoment op die dag).
+ */
+export async function speeldagInfo(supabase: Client, faseId: string, datums: string[]) {
+  const { momenten, gepland, onderdeelVan } = await seizoenPlanning(supabase, faseId);
+  return new Map(
+    datums.map((d) => [
+      d,
+      {
+        competitie: gepland.filter((w) => w.datum === d && onderdeelVan.get(w.fase_id)?.vorm === "competitie").length,
+        slots: slots(momenten, d, d).length,
+      },
+    ]),
+  );
 }
 
 /**
@@ -156,7 +201,7 @@ async function schrijfConcept(
     nietGepland: teNemen,
   };
   if (periode) {
-    const { momenten, gepland, onderdeelVan } = await seizoenPlanning(supabase, faseId);
+    const { momenten, gepland, onderdeelVan, competitieVrij } = await seizoenPlanning(supabase, faseId);
     const eigen = onderdeelVan.get(faseId);
     const anders = gepland.filter((w) => !(w.fase_id === faseId && w.status === "concept"));
     const bezet = new Set(
@@ -164,15 +209,20 @@ async function schrijfConcept(
         .filter((w) => w.starttijd && w.veld_id)
         .map((w) => slotSleutel({ datum: w.datum!, starttijd: w.starttijd!.slice(0, 5), veldId: w.veld_id! })),
     );
-    // Een competitie slaat de avonden van toernooien (zoals bekeravonden) helemaal over.
-    const zonder = new Set([
-      ...(periode.zonder ?? []),
-      ...(eigen?.vorm === "competitie"
-        ? anders.filter((w) => onderdeelVan.get(w.fase_id)?.vorm === "toernooi").map((w) => w.datum!)
-        : []),
-    ]);
-    const tot = plusDagen(periode.van, HORIZON_DAGEN);
-    planning = plan(teNemen, slots(momenten, periode.van, tot, bezet).filter((s) => !zonder.has(s.datum)));
+    // Een competitie slaat de speeldagen van toernooien (zoals bekeravonden) helemaal over.
+    const overslaan = new Set(eigen?.vorm === "competitie" ? [...competitieVrij].filter(([, o]) => o !== eigen.id).map(([d]) => d) : []);
+    let beschikbaar: Slot[];
+    if ("datums" in periode) {
+      const dagen = new Set(periode.datums);
+      const gesorteerd = [...dagen].sort();
+      beschikbaar = gesorteerd.length
+        ? slots(momenten, gesorteerd[0], gesorteerd.at(-1)!, bezet).filter((s) => dagen.has(s.datum) && !overslaan.has(s.datum))
+        : [];
+    } else {
+      const zonder = new Set([...(periode.zonder ?? []), ...overslaan]);
+      beschikbaar = slots(momenten, periode.van, plusDagen(periode.van, HORIZON_DAGEN), bezet).filter((s) => !zonder.has(s.datum));
+    }
+    planning = plan(teNemen, beschikbaar);
   }
   const pouleVan = new Map(teNemen.map((w) => [w.sleutel, w.pouleId]));
 
@@ -196,6 +246,20 @@ async function schrijfConcept(
   const { error } = await supabase.from("wedstrijd").insert(rijen);
   if (error) return { fout: foutmelding(error) };
   return { ok: `${aantal(rijen.length, "wedstrijd", "wedstrijden")} aangemaakt als concept.`, nietGepland: periode ? planning.nietGepland.length : 0 };
+}
+
+/**
+ * Het concept van een fase opnieuw over het speelschema verdelen, met dezelfde paringen (na een
+ * loting, of als de speeldagen zijn veranderd).
+ */
+export async function herplanConcept(supabase: Client, organisatieId: string, faseId: string, periode: Periode): Promise<Resultaat & { nietGepland?: number }> {
+  const { data } = await supabase.from("wedstrijd").select("id, ronde, poule_id, thuis_team_id, uit_team_id").eq("fase_id", faseId).eq("status", "concept");
+  const teNemen = (data ?? [])
+    .filter((w) => w.poule_id && w.thuis_team_id && w.uit_team_id)
+    .map((w) => ({ sleutel: w.id, ronde: w.ronde ?? 1, thuis: w.thuis_team_id!, uit: w.uit_team_id!, pouleId: w.poule_id! }));
+  if (teNemen.length === 0) return { fout: "Er zijn geen conceptwedstrijden om in te plannen." };
+  const res = await schrijfConcept(supabase, organisatieId, faseId, teNemen, periode);
+  return "fout" in res ? res : { ...res, ok: `${aantal(teNemen.length, "wedstrijd", "wedstrijden")} opnieuw ingepland.` };
 }
 
 /**
@@ -252,7 +316,14 @@ export async function lootProgramma(
   if (modus !== "willekeurig") {
     klasse = (await klassenVanSeizoen(supabase, faseId)).klasse;
     const klassen = new Set(teams.map((t) => klasse!.get(t)).filter(Boolean));
-    if (klassen.size < 2) return { fout: "Voor deze loting zijn minstens twee klassen in de competitie nodig." };
+    if (klassen.size < 2 && modus !== "eigen_klasse") return { fout: "Voor deze loting zijn minstens twee klassen in de competitie nodig." };
+    if (modus === "eigen_klasse") {
+      // Per klasse kan een team hooguit (teams in de klasse − 1) tegenstanders hebben.
+      const kleinste = Math.min(...[...klassen].map((k) => teams.filter((t) => klasse!.get(t) === k).length));
+      if (opties.perTeam > kleinste - 1) {
+        return { fout: `De kleinste klasse heeft ${kleinste} teams: elk team kan daar hooguit ${kleinste - 1} verschillende tegenstanders hebben.` };
+      }
+    }
     const zonder = teams.filter((t) => !klasse!.has(t));
     if (zonder.length) return { fout: `${zonder.length === 1 ? "Eén team staat" : `${zonder.length} teams staan`} niet in een klasse van de competitie. Deel ze eerst in.` };
     if (modus === "elke_andere_klasse") perTeam = klassen.size - 1;
@@ -401,7 +472,7 @@ export async function seizoenWedstrijden(supabase: Client, faseId: string): Prom
 
 /**
  * Een wedstrijd naar een ander tijdslot; staat daar al een wedstrijd, dan ruilen ze van plek.
- * Weigert als een team daardoor twee keer op één avond speelt (zie lib/verplaatsen.ts).
+ * Weigert als een team daardoor twee keer op één dag speelt (zie lib/verplaatsen.ts).
  */
 export async function verplaatsWedstrijd(
   supabase: Client,
@@ -437,7 +508,7 @@ export async function verplaatsWedstrijd(
  * Alle tijdslots tussen `van` en `tot` (uit de speelmomenten, plus plekken waar al een wedstrijd
  * staat) en alle wedstrijden van het seizoen, om wedstrijden te verplaatsen.
  */
-export async function avondSlots(supabase: Client, faseId: string, van: string, tot = van): Promise<{ slots: Doel[]; alle: PlanWedstrijd[] }> {
+export async function dagSlots(supabase: Client, faseId: string, van: string, tot = van): Promise<{ slots: Doel[]; alle: PlanWedstrijd[] }> {
   const { momenten, gepland } = await seizoenPlanning(supabase, faseId);
   const uitMomenten = slots(momenten, van, tot);
   const bestaand = gepland
@@ -458,8 +529,8 @@ export async function avondSlots(supabase: Client, faseId: string, van: string, 
 
 const VERPLAATSBAAR = ["concept", "gepland", "uitgesteld"] as const;
 
-/** De wedstrijden van een speelavond (alle onderdelen) en de vrije avonden waar ze heen kunnen. */
-export async function avondVerplaatsen(supabase: Client, faseId: string, datum: string, vanaf: string) {
+/** De wedstrijden van een speeldag (alle onderdelen) en de vrije dagen waar ze heen kunnen. */
+export async function speeldagVerplaatsen(supabase: Client, faseId: string, datum: string, vanaf: string) {
   const { momenten, gepland, zonder } = await seizoenPlanning(supabase, faseId);
   const opAvond = gepland.filter((w) => w.datum === datum);
   const laatste = [...gepland.map((w) => w.datum!)].sort().at(-1) ?? vanaf;
@@ -467,24 +538,49 @@ export async function avondVerplaatsen(supabase: Client, faseId: string, datum: 
   return {
     wedstrijden: opAvond,
     verplaatsbaar: opAvond.filter((w) => (VERPLAATSBAAR as readonly string[]).includes(w.status)),
-    keuzes: vrijeAvonden(zonder, speeldatums, gepland, vanaf),
+    keuzes: vrijeDagen(zonder, speeldatums, gepland, vanaf),
   };
 }
 
 /**
- * Alle wedstrijden van een speelavond die nog niet gespeeld zijn in één keer naar een andere
- * datum, op dezelfde tijd en hetzelfde veld. Alleen naar een avond zonder wedstrijden, zodat er
+ * Alle wedstrijden van een speeldag die nog niet gespeeld zijn in één keer naar een andere
+ * datum, op dezelfde tijd en hetzelfde veld. Alleen naar een dag zonder wedstrijden, zodat er
  * nooit een team dubbel staat. Uitgestelde wedstrijden worden weer gepland.
  */
-export async function verplaatsAvond(supabase: Client, faseId: string, van: string, naar: string): Promise<Resultaat> {
+export async function verplaatsSpeeldag(supabase: Client, faseId: string, van: string, naar: string): Promise<Resultaat> {
   if (van === naar) return { fout: "Kies een andere datum." };
   const { gepland } = await seizoenPlanning(supabase, faseId);
-  if (gepland.some((w) => w.datum === naar)) return { fout: "Op die datum staan al wedstrijden. Kies een vrije avond." };
+  if (gepland.some((w) => w.datum === naar)) return { fout: "Op die datum staan al wedstrijden. Kies een vrije dag." };
   const ids = gepland.filter((w) => w.datum === van && (VERPLAATSBAAR as readonly string[]).includes(w.status)).map((w) => w.id);
-  if (ids.length === 0) return { fout: "Op deze avond staan geen wedstrijden die nog verplaatst kunnen worden." };
+  if (ids.length === 0) return { fout: "Op deze dag staan geen wedstrijden die nog verplaatst kunnen worden." };
   const { error } = await supabase.from("wedstrijd").update({ datum: naar }).in("id", ids);
   if (error) return { fout: foutmelding(error) };
   const { error: status } = await supabase.from("wedstrijd").update({ status: "gepland" }).in("id", ids).eq("status", "uitgesteld");
   if (status) return { fout: foutmelding(status) };
   return { ok: `${aantal(ids.length, "wedstrijd", "wedstrijden")} verplaatst.` };
+}
+
+/**
+ * Een wedstrijd naar een andere datum: de wedstrijden van hetzelfde onderdeel op andere dagen
+ * waarmee hij kan ruilen, en de dagen met een vrij tijdslot waarop geen van beide teams speelt
+ * (tot en met de eerste speeldag na de laatste wedstrijd). Een competitie slaat toernooidagen over.
+ */
+export async function andereDatumOpties(supabase: Client, faseId: string, w: PlanWedstrijd, vanaf: string) {
+  const { momenten, gepland, onderdeelVan, zonder, competitieVrij } = await seizoenPlanning(supabase, faseId);
+  const eigen = onderdeelVan.get(faseId);
+  const overslaan = new Set(eigen?.vorm === "competitie" ? [...competitieVrij].filter(([, o]) => o !== eigen.id).map(([d]) => d) : []);
+  const datums = gepland.map((x) => x.datum!).sort();
+  const laatste = datums.at(-1) ?? vanaf;
+  // Niet vóór de eerste wedstrijd van het seizoen (en niet in het verleden).
+  const begin = datums[0] && datums[0] > vanaf ? datums[0] : vanaf;
+  const plekken = vrijePlekken(w, gepland, slots(momenten, begin, plusDagen(laatste, 120)), overslaan);
+  const naLaatste = plekken.find((p) => p.datum > laatste);
+  const vrij = new Set(zonder);
+  return {
+    ruilen: ruilOpties(w, gepland).filter((x) => x.datum! >= vanaf && onderdeelVan.get((x as PlanWedstrijd & { fase_id: string }).fase_id)?.id === eigen?.id),
+    plekken: [...plekken.filter((p) => p.datum <= laatste), ...(naLaatste ? [naLaatste] : [])].map((slot) => ({
+      slot,
+      soort: vrij.has(slot.datum) ? ("vrij" as const) : slot.datum > laatste ? ("na_laatste" as const) : null,
+    })),
+  };
 }

@@ -208,7 +208,8 @@ van meerdere organisaties.
 - Knockout: `bij_gelijk`: `strafschoppen`.
 
 ### Sjablonen per onderdeel (wat de beheerder kiest)
-1. Competitie: klassen, iedereen tegen iedereen (x keer), optioneel play-offs (knockouts)
+1. Competitie: aantal klassen (namen pas je aan bij Teams), iedereen tegen iedereen (x keer),
+   play-offs ja/nee (knockouts)
 2. Poules → een of meer knockouts (A/B)
 3. Losse wedstrijden (loting of invoer) → totaalranglijst → een of meer knockouts
 4. Alleen knockout; met twee teams is dat één wedstrijd (bijvoorbeeld de Supercup)
@@ -225,18 +226,25 @@ van meerdere organisaties.
   - **Seizoenswizard:** kopieer teams en spelers → klassen indelen → onderdelen kiezen.
   - Locaties, velden en speelmomenten instellen.
   - Spelers: CRUD, overschrijven, CSV-import, uitnodigingslink voor de aanvoerder.
-  - **Round-robin-generator** voor poules, met verdeling over speelmomenten en velden →
-    concept → handmatig schuiven → publiceren. Je kiest alleen de eerste speeldag en datums
-    zonder wedstrijden; een competitie slaat toernooiavonden vanzelf over. Elk team speelt
-    hooguit één keer per avond, en vroeg en laat worden eerlijk verdeeld.
-  - **Handmatige fase:** loting (n tegenstanders per team, nooit dubbel; willekeurig, niet uit
-    de eigen klasse, of één uit elke andere klasse), snel invoerscherm en CSV-import, met
-    waarschuwingen (geen blokkades) bij dubbele tegenstanders of ongelijke aantallen.
-  - **Wedstrijd verplaatsen:** een tijdslot kiezen (bewerkpagina) of slepen (groot scherm).
-    Een bezet slot betekent ruilen. Nooit twee wedstrijden voor één team op één avond. "Ruilen
-    met een andere speelronde" toont alleen de ruilen die mogen. Een hele avond verplaatsen kan
-    in één keer, alleen naar een avond zonder wedstrijden (een ingestelde vrije datum of de
-    eerste speelavond na de laatste ronde).
+  - **Speelschema** per poule- of lotingfase: wekelijks doorlopend vanaf de eerste speeldag (met
+    datums zonder wedstrijden), of op gekozen speeldagen (standaard voor een toernooi). De
+    competitie slaat de speeldagen van een toernooi over, tenzij "Geen competitie op deze
+    speeldagen" uit staat; een toernooi met alleen een knockout (supercup) neemt alleen een
+    tijdslot in. Bij een gekozen speeldag waarop al competitie staat, toont het beheer dat.
+  - **Round-robin-generator** voor poules, verdeeld over het speelschema → concept →
+    publiceren. Elk team speelt hooguit één keer per dag; vroeg en laat worden eerlijk verdeeld.
+  - **Handmatige fase:** loting (n tegenstanders per team, nooit dubbel; willekeurig, alleen uit
+    de eigen klasse, niet uit de eigen klasse, of één uit elke andere klasse), meteen ingepland
+    op het speelschema; snel invoerscherm en CSV-import, met waarschuwingen (geen blokkades) bij
+    dubbele tegenstanders of ongelijke aantallen. "Inplannen" verdeelt het concept opnieuw met
+    dezelfde paringen.
+  - **Publiceren** (poule- en lotingfase) kan pas als elke conceptwedstrijd een datum heeft.
+  - **Wedstrijd verplaatsen** (bewerkpagina, geen slepen): eerst de tijdslots van dezelfde dag
+    (een bezet slot betekent ruilen), dan "Naar een andere datum" met alleen wat mag: ruilen
+    met een wedstrijd van hetzelfde onderdeel, of een vrije plek op een dag waarop beide teams
+    vrij zijn. Zelf datum en tijd invullen staat dichtgeklapt daaronder. Nooit twee wedstrijden
+    voor één team op één dag. Een hele speeldag verplaatsen kan in één keer, alleen naar een
+    dag zonder wedstrijden (een ingestelde vrije datum of de eerste speeldag na de laatste ronde).
   - Knockoutrondes inplannen per datum; meerdere rondes op één avond mag (halve finale en
     finale), de latere ronde start na de vorige.
   - Toernooi draaien: doorstroming bevestigen → knockout genereren.

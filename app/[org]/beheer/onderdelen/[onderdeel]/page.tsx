@@ -5,7 +5,7 @@ import { FASE_TEKST } from "@/lib/fase";
 import { SJABLONEN } from "@/lib/sjabloon";
 import { eerste } from "@/lib/stand";
 import { aantal } from "@/lib/tekst";
-import { ActieVelden, Invoer, Kaart, Keuze, Knop, Melding, PaginaKop, Tekstvak, VerwijderKnop } from "@/components/ui";
+import { ActieVelden, Invoer, Kaart, Keuze, Knop, Melding, PaginaKop, VerwijderKnop } from "@/components/ui";
 import { kiesSjabloon, verwijderOpzet } from "../../fasen/acties";
 
 /** Een onderdeel (competitie, beker, supercup …): de opzet kiezen (sjabloon) en daarna de fasen openen. */
@@ -79,7 +79,7 @@ export default async function Onderdeel({ params, searchParams }: PageProps<"/[o
       ) : (
         <form
           action={kiesSjabloon}
-          className="flex flex-col gap-4 [&:has(#sj-handmatig-knockouts:checked)_.poule-kaart]:hidden [&:has(#sj-knockout:checked)_.poule-kaart]:hidden [&:has(#sj-knockout:checked)_.ko-kaart]:hidden [&:has(#sj-competitie:checked)_.ko-toernooi]:hidden [&:has(#sj-competitie:not(:checked))_.ko-competitie]:hidden"
+          className="flex flex-col gap-4 [&:has(#sj-competitie:checked):has(#playoffs-nee:checked)_.ko-kaart]:hidden [&:has(#sj-competitie:checked)_.alleen-toernooi]:hidden [&:has(#sj-competitie:not(:checked))_.alleen-competitie]:hidden [&:has(#sj-handmatig-knockouts:checked)_.poule-kaart]:hidden [&:has(#sj-knockout:checked)_.ko-kaart]:hidden [&:has(#sj-knockout:checked)_.poule-kaart]:hidden"
         >
           <ActieVelden {...av} onderdeel_id={onderdeelId} />
           <Kaart titel="Opzet">
@@ -104,15 +104,28 @@ export default async function Onderdeel({ params, searchParams }: PageProps<"/[o
               ))}
             </fieldset>
           </Kaart>
-          <Kaart titel="Klassen of poules" className="poule-kaart">
+          <Kaart titel={<><span className="alleen-competitie">Klassen</span><span className="alleen-toernooi">Poules</span></>} className="poule-kaart">
             <div className="flex flex-col gap-3">
-              <Tekstvak
-                label="Namen, één per regel"
-                name="poules"
-                rows={4}
-                placeholder={"1e klasse\n2e klasse\n3e klasse"}
-                hulp="Teams deel je daarna in."
-              />
+              <label className="flex flex-col gap-1">
+                <span className="text-sm font-medium text-zinc-800">
+                  <span className="alleen-competitie">Aantal klassen</span>
+                  <span className="alleen-toernooi">Aantal poules</span>
+                </span>
+                <input
+                  name="aantal_poules"
+                  type="number"
+                  min={1}
+                  max={16}
+                  defaultValue={1}
+                  inputMode="numeric"
+                  className="min-h-11 w-24 rounded-lg border border-zinc-300 bg-white px-3 text-base"
+                />
+                <span className="text-sm text-zinc-500">
+                  <span className="alleen-competitie">Ze heten 1e klasse, 2e klasse …</span>
+                  <span className="alleen-toernooi">Ze heten Poule A, Poule B …</span> Namen aanpassen, teams indelen en later nog een toevoegen doe
+                  je daarna bij Teams.
+                </span>
+              </label>
               <Keuze label="Hoe vaak speelt elk team tegen elk ander team?" name="keer_tegen_elkaar" defaultValue="1">
                 {[1, 2, 3, 4].map((n) => (
                   <option key={n} value={n}>
@@ -120,14 +133,26 @@ export default async function Onderdeel({ params, searchParams }: PageProps<"/[o
                   </option>
                 ))}
               </Keuze>
+              <fieldset className="alleen-competitie flex flex-col">
+                <legend className="mb-1 text-sm font-medium text-zinc-800">Play-offs na de competitie?</legend>
+                {[
+                  { id: "playoffs-nee", waarde: "nee", label: "Nee" },
+                  { id: "playoffs-ja", waarde: "ja", label: "Ja, met een of meer knockouts" },
+                ].map((k) => (
+                  <label key={k.id} className="flex min-h-11 items-center gap-3">
+                    <input type="radio" id={k.id} name="playoffs" value={k.waarde} defaultChecked={k.waarde === "nee"} className="size-5 accent-[var(--merk)]" />
+                    {k.label}
+                  </label>
+                ))}
+              </fieldset>
             </div>
           </Kaart>
-          <Kaart titel="Knockouts" className="ko-kaart">
-            <p className="ko-competitie mb-3 text-sm text-zinc-600">
-              Alleen invullen als er na de competitie play-offs zijn. De plaatsen gaan over de stand in de eigen klasse: 1–4 = de nummers 1 tot
-              en met 4 van elke klasse.
+          <Kaart titel={<><span className="alleen-competitie">Play-offs</span><span className="alleen-toernooi">Knockouts</span></>} className="ko-kaart">
+            <p className="alleen-competitie mb-3 text-sm text-zinc-600">
+              Geef elke knockout een naam en zeg welke plaatsen erheen gaan. De plaatsen gaan over de stand in de eigen klasse: 1–4 = de nummers 1
+              tot en met 4 van elke klasse.
             </p>
-            <p className="ko-toernooi mb-3 text-sm text-zinc-600">
+            <p className="alleen-toernooi mb-3 text-sm text-zinc-600">
               Geef elke knockout een naam en zeg welke plaatsen erheen gaan. Bij poules is dat de plaats in de eigen poule (1–2 = de nummers 1 en
               2 van elke poule); bij losse wedstrijden de plaats in de totaalranglijst. Lege regels tellen niet mee.
             </p>

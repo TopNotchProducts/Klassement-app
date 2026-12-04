@@ -1,29 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { datumKop } from "@/lib/fase";
-import { avondVerplaatsen } from "@/lib/programma";
+import { datumKop, morgenIso } from "@/lib/fase";
+import { speeldagVerplaatsen } from "@/lib/programma";
 import { ActieVelden, Invoer, Kaart, Knop, Leeg, Melding, PaginaKop } from "@/components/ui";
-import { verplaatsHeleAvond } from "../../../acties";
+import { verplaatsHeleSpeeldag } from "../../../acties";
 import { laadFase, laadVelden } from "../../kop";
 
-/** Morgen in Europe/Amsterdam (YYYY-MM-DD): eerder heeft verplaatsen geen zin. */
-function morgen(): string {
-  const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(d);
-}
-
 /**
- * Een hele speelavond verplaatsen (bijvoorbeeld als de zaal niet beschikbaar is): alle wedstrijden
- * die nog niet gespeeld zijn gaan in één keer naar een vrije avond, op dezelfde tijd en hetzelfde veld.
+ * Een hele speeldag verplaatsen (bijvoorbeeld als de zaal niet beschikbaar is): alle wedstrijden
+ * die nog niet gespeeld zijn gaan in één keer naar een vrije dag, op dezelfde tijd en hetzelfde veld.
  */
-export default async function AvondVerplaatsen({ params, searchParams }: PageProps<"/[org]/beheer/fasen/[fase]/avond/[datum]">) {
+export default async function SpeeldagVerplaatsen({ params, searchParams }: PageProps<"/[org]/beheer/fasen/[fase]/speeldag/[datum]">) {
   const { org, fase: faseId, datum } = await params;
   const zoek = await searchParams;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) notFound();
   const data = await laadFase(org, faseId);
   const { supabase, organisatie } = data;
   const [{ wedstrijden, verplaatsbaar, keuzes }, { data: teams }, velden] = await Promise.all([
-    avondVerplaatsen(supabase, faseId, datum, morgen()),
+    speeldagVerplaatsen(supabase, faseId, datum, morgenIso()),
     supabase.from("team").select("id, naam").eq("organisatie_id", organisatie.id),
     laadVelden(data),
   ]);
@@ -31,7 +25,7 @@ export default async function AvondVerplaatsen({ params, searchParams }: PagePro
   const teamNaam = new Map((teams ?? []).map((t) => [t.id, t.naam]));
   const veldNaam = new Map(velden.map((v) => [v.id, v.naam]));
   const basis = `/${org}/beheer/fasen/${faseId}`;
-  const terug = `${basis}/avond/${datum}`;
+  const terug = `${basis}/speeldag/${datum}`;
   const gespeeld = wedstrijden.length - verplaatsbaar.length;
   const lijst = [...wedstrijden].sort(
     (a, b) => (a.starttijd ?? "").localeCompare(b.starttijd ?? "") || (veldNaam.get(a.veld_id ?? "") ?? "").localeCompare(veldNaam.get(b.veld_id ?? "") ?? ""),
@@ -42,17 +36,17 @@ export default async function AvondVerplaatsen({ params, searchParams }: PagePro
       <Link href={basis} className="mb-3 inline-block text-sm text-zinc-600 underline">
         ← {data.naam}
       </Link>
-      <PaginaKop titel="Avond verplaatsen" uitleg={datumKop(datum)} />
+      <PaginaKop titel="Speeldag verplaatsen" uitleg={datumKop(datum)} />
       <Melding zoek={zoek} />
       <Kaart titel="Nieuwe datum" className="mb-4">
         {verplaatsbaar.length === 0 ? (
-          <Leeg>Alle wedstrijden van deze avond zijn al gespeeld.</Leeg>
+          <Leeg>Alle wedstrijden van deze dag zijn al gespeeld.</Leeg>
         ) : (
-          <form action={verplaatsHeleAvond} className="flex flex-col gap-3">
+          <form action={verplaatsHeleSpeeldag} className="flex flex-col gap-3">
             <ActieVelden org={org} terug={terug} naar={basis} fase_id={faseId} van={datum} />
             <p className="text-zinc-600">
               {verplaatsbaar.length === 1 ? "De wedstrijd gaat" : `Alle ${verplaatsbaar.length} wedstrijden gaan`} naar de nieuwe datum, op
-              dezelfde tijd en hetzelfde veld. Dat kan alleen naar een avond waarop nog niets gepland is.
+              dezelfde tijd en hetzelfde veld. Dat kan alleen naar een dag waarop nog niets gepland is.
               {gespeeld > 0 && ` ${gespeeld === 1 ? "Eén wedstrijd is" : `${gespeeld} wedstrijden zijn`} al gespeeld en blijft staan.`}
             </p>
             <fieldset className="flex flex-col">
@@ -63,7 +57,7 @@ export default async function AvondVerplaatsen({ params, searchParams }: PagePro
                   <span>
                     {datumKop(k.datum)}
                     <span className="block text-sm text-zinc-500">
-                      {k.soort === "vrij" ? "Ingestelde datum zonder wedstrijden" : "Eerste speelavond na de laatste speelronde"}
+                      {k.soort === "vrij" ? "Ingestelde datum zonder wedstrijden" : "Eerste speeldag na de laatste speelronde"}
                     </span>
                   </span>
                 </label>
@@ -77,7 +71,7 @@ export default async function AvondVerplaatsen({ params, searchParams }: PagePro
               <Invoer label="Andere datum" name="andere_datum" type="date" hulp="Alleen nodig als je hierboven “Een andere datum” kiest." />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Knop>Avond verplaatsen</Knop>
+              <Knop>Speeldag verplaatsen</Knop>
               <Link href={basis} className="inline-flex min-h-11 items-center px-3 text-zinc-600 underline">
                 Annuleren
               </Link>
@@ -85,7 +79,7 @@ export default async function AvondVerplaatsen({ params, searchParams }: PagePro
           </form>
         )}
       </Kaart>
-      <Kaart titel="Wedstrijden op deze avond">
+      <Kaart titel="Wedstrijden op deze dag">
         <ul className="divide-y divide-zinc-100 border-y border-zinc-100">
           {lijst.map((w) => (
             <li key={w.id} className="flex min-h-11 items-center gap-3 py-1.5">

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { avondVerplaatsen, genereerProgramma, lootProgramma, maakToernooi, planKnockoutRondes, verplaatsAvond, verplaatsWedstrijd, voerDoorstromingUit, zetBoom } from "@/lib/programma";
+import { competitieOverslaat, herplanConcept, speeldagVerplaatsen, genereerProgramma, lootProgramma, maakToernooi, planKnockoutRondes, verplaatsSpeeldag, verplaatsWedstrijd, voerDoorstromingUit, zetBoom } from "@/lib/programma";
 import { vasteKans } from "@/lib/loting";
 import { bouwStructuur } from "@/lib/sjabloon";
 import { laadStand } from "@/lib/stand";
@@ -266,7 +266,7 @@ describe.skipIf(!heeftDatabase)("programma en toernooien (database)", () => {
     const veld = a.veld_id!;
     // Naar een andere avond waar de teams al spelen: geweigerd.
     expect(await verplaatsWedstrijd(db, a.id, { datum: "2027-02-19", starttijd: "20:00", veldId: veld }, naam)).toMatchObject({
-      fout: expect.stringMatching(/speelt die avond al|op de oude avond al/),
+      fout: expect.stringMatching(/speelt die dag al|op de oude dag al/),
     });
     // Op dezelfde avond ruilen.
     expect(await verplaatsWedstrijd(db, a.id, { datum: "2027-02-05", starttijd: "20:00", veldId: veld }, naam)).toEqual({ ok: "De wedstrijden zijn van plek geruild." });
@@ -276,16 +276,64 @@ describe.skipIf(!heeftDatabase)("programma en toernooien (database)", () => {
     expect(await verplaatsWedstrijd(db, a.id, { datum: "2027-02-12", starttijd: "19:00", veldId: veld }, naam)).toEqual({ ok: "De wedstrijd is verplaatst." });
 
     // Een hele avond: alleen naar een avond zonder wedstrijden; de vrijdag na de laatste ronde wordt voorgesteld.
-    const avond = await avondVerplaatsen(db, fasen[0].id, "2027-02-19", "2027-01-01");
+    const avond = await speeldagVerplaatsen(db, fasen[0].id, "2027-02-19", "2027-01-01");
     expect(avond.verplaatsbaar).toHaveLength(2);
     expect(avond.keuzes).toEqual([{ datum: expect.any(String), soort: "na_laatste" }]); // andere onderdelen spelen tot in mei
-    expect(await verplaatsAvond(db, fasen[0].id, "2027-02-19", "2027-02-26")).toEqual({ fout: "Op die datum staan al wedstrijden. Kies een vrije avond." });
+    expect(await verplaatsSpeeldag(db, fasen[0].id, "2027-02-19", "2027-02-26")).toEqual({ fout: "Op die datum staan al wedstrijden. Kies een vrije dag." });
     await db.from("wedstrijd").update({ status: "uitgesteld" }).eq("fase_id", fasen[0].id).eq("datum", "2027-02-19");
-    expect(await verplaatsAvond(db, fasen[0].id, "2027-02-19", "2027-03-05")).toEqual({ ok: "2 wedstrijden verplaatst." });
+    expect(await verplaatsSpeeldag(db, fasen[0].id, "2027-02-19", "2027-03-05")).toEqual({ ok: "2 wedstrijden verplaatst." });
     const { data: verplaatst } = await db.from("wedstrijd").select("datum, status").eq("fase_id", fasen[0].id).eq("datum", "2027-03-05");
     expect(verplaatst).toEqual([
       { datum: "2027-03-05", status: "gepland" },
       { datum: "2027-03-05", status: "gepland" },
     ]);
+  }, 120_000);
+
+  it("speelschema: gekozen speeldagen voor de beker, de competitie slaat die over (een supercup niet); inplannen na de loting", async () => {
+    const s2 = await voegToe<Rij>("seizoen", { organisatie_id: org, naam: "2027-28", status: "concept" });
+    const hal = await voegToe<Rij>("locatie", { organisatie_id: org, naam: "Hal 2028" });
+    const veld = await voegToe<Rij>("veld", { organisatie_id: org, locatie_id: hal.id, naam: "Veld", volgorde: 1 });
+    await voegToe("speelmoment", { organisatie_id: org, seizoen_id: s2.id, weekdag: 5, starttijden: ["19:00", "20:00", "21:00"], velden: [veld.id] });
+    const maak = async (naam: string, vorm: string, sjabloon: Parameters<typeof bouwStructuur>[0]) => {
+      const o = await voegToe<Rij>("onderdeel", { organisatie_id: org, seizoen_id: s2.id, naam, vorm });
+      expect(await maakToernooi(db, org, o.id, bouwStructuur(sjabloon).structuur!)).toEqual({ ok: "De opzet is aangemaakt." });
+      return (await db.from("fase").select("id, poule (id), bracket (id)").eq("onderdeel_id", o.id).order("volgorde")).data!;
+    };
+    const { data: ploegen } = await db
+      .from("team")
+      .insert(["S1", "S2", "S3", "S4"].map((naam) => ({ organisatie_id: org, naam })))
+      .select("id");
+    const ids = ploegen!.map((t) => t.id);
+
+    // Beker op twee gekozen speeldagen; supercup op de eerste vrijdag.
+    const [groep] = await maak("Beker 28", "toernooi", { sjabloon: "handmatig_knockouts", poules: 0, knockouts: [{ naam: "Bekerfinale 28", van: 1, tot: 2 }] });
+    await db.from("fase").update({ regelset: { planning: { schema: "data", datums: ["2027-09-10", "2027-09-24"] } } }).eq("id", groep.id);
+    await db.from("inschrijving").insert(ids.map((team_id) => ({ organisatie_id: org, team_id, poule_id: groep.poule[0].id })));
+    const [supercup] = await maak("Supercup 28", "toernooi", { sjabloon: "knockout", poules: 0, knockouts: [], standaardNaam: "Supercup 28" });
+    await zetBoom(db, org, supercup.bracket[0].id, ids.slice(0, 2));
+    await db.from("wedstrijd").update({ datum: "2027-09-03", starttijd: "19:00", veld_id: veld.id }).eq("fase_id", supercup.id);
+
+    // Competitie: wekelijks vanaf 3 september. De supercup neemt alleen een tijdslot in; de bekerdagen worden overgeslagen.
+    const [competitie] = await maak("Competitie 28", "competitie", { sjabloon: "competitie", poules: 1, knockouts: [] });
+    await db.from("inschrijving").insert(ids.map((team_id) => ({ organisatie_id: org, team_id, poule_id: competitie.poule[0].id })));
+    expect(await competitieOverslaat(db, competitie.id)).toEqual(["2027-09-10", "2027-09-24"]);
+    expect(await genereerProgramma(db, org, competitie.id, { van: "2027-09-03" })).toMatchObject({ nietGepland: 0 });
+    const { data: comp } = await db.from("wedstrijd").select("datum, starttijd").eq("fase_id", competitie.id);
+    expect([...new Set(comp!.map((w) => w.datum))].sort()).toEqual(["2027-09-03", "2027-09-17", "2027-10-01"]);
+    expect(comp!.filter((w) => w.datum === "2027-09-03").every((w) => w.starttijd!.slice(0, 5) !== "19:00")).toBe(true);
+
+    // Loting zonder speelschema: geen datums; daarna inplannen op de speeldagen met dezelfde paringen.
+    await lootProgramma(db, org, groep.id, { perTeam: 2, periode: null, kans: vasteKans(3) });
+    const voor = (await db.from("wedstrijd").select("thuis_team_id, uit_team_id, datum").eq("fase_id", groep.id)).data!;
+    expect(voor.every((w) => w.datum === null)).toBe(true);
+    expect(await herplanConcept(db, org, groep.id, { datums: ["2027-09-10", "2027-09-24"] })).toMatchObject({ ok: "4 wedstrijden opnieuw ingepland.", nietGepland: 0 });
+    const na = (await db.from("wedstrijd").select("thuis_team_id, uit_team_id, datum").eq("fase_id", groep.id)).data!;
+    const paar = (w: { thuis_team_id: string | null; uit_team_id: string | null }) => [w.thuis_team_id, w.uit_team_id].sort().join("|");
+    expect(new Set(na.map(paar))).toEqual(new Set(voor.map(paar)));
+    expect(new Set(na.map((w) => w.datum))).toEqual(new Set(["2027-09-10", "2027-09-24"]));
+
+    // Speelt de beker naast de competitie, dan slaat de competitie niets over.
+    await db.from("fase").update({ regelset: { planning: { schema: "data", datums: ["2027-09-10", "2027-09-24"], geen_competitie: false } } }).eq("id", groep.id);
+    expect(await competitieOverslaat(db, competitie.id)).toEqual([]);
   }, 120_000);
 });

@@ -1,15 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { datumKop } from "@/lib/fase";
+import { datumKop, morgenIso } from "@/lib/fase";
 import { eerste } from "@/lib/stand";
-import { avondSlots, seizoenWedstrijden } from "@/lib/programma";
-import { controleerVerplaatsing, ruilOpties, type PlanWedstrijd } from "@/lib/verplaatsen";
-import { ActieVelden, Invoer, Kaart, Keuze, Knop, Leeg, Melding, PaginaKop, VerwijderKnop } from "@/components/ui";
+import { andereDatumOpties, dagSlots } from "@/lib/programma";
+import { controleerVerplaatsing, type Doel, type PlanWedstrijd } from "@/lib/verplaatsen";
+import { ActieVelden, Invoer, Kaart, Keuze, KlapKaart, Knop, KnopLink, Leeg, Melding, PaginaKop, VerwijderKnop } from "@/components/ui";
 import { verplaats, verwijderWedstrijd, wijzigWedstrijd } from "../../../acties";
 import { laadFase, laadVelden } from "../../kop";
 import { knockoutNamen, StatusLabel, WEDSTRIJD_VELDEN, type Wedstrijd } from "../../wedstrijden";
 
-/** Eén wedstrijd aanpassen: teams (knockout en losse wedstrijden), datum, tijd en veld. */
+/**
+ * Eén wedstrijd. Verplaatsen gaat in twee stappen: eerst de andere tijdslots op dezelfde dag
+ * (ruilen of een vrije plek), en met "Naar een andere datum" alleen de mogelijkheden waarbij
+ * geen team twee keer op een dag speelt. Zelf datum, tijd, veld (en bij een knockout de teams)
+ * invullen kan daaronder.
+ */
 export default async function WedstrijdBewerken({ params, searchParams }: PageProps<"/[org]/beheer/fasen/[fase]/wedstrijd/[wedstrijd]">) {
   const { org, fase: faseId, wedstrijd: wedstrijdId } = await params;
   const zoek = await searchParams;
@@ -37,30 +42,44 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
   }
 
   const basis = `/${org}/beheer/fasen/${faseId}`;
-  const av = { org, terug: `${basis}/wedstrijd/${wedstrijdId}`, naar: basis };
-  const gespeeld = !["concept", "gepland", "uitgesteld"].includes(w.status);
+  const hier = `${basis}/wedstrijd/${wedstrijdId}`;
+  const av = { org, terug: hier, naar: basis };
+  const verplaatsbaar = ["concept", "gepland", "uitgesteld"].includes(w.status);
+  const gespeeld = !verplaatsbaar;
   const teamsKiezen = !gespeeld && fase.type !== "poule";
   const u = eerste(w.wedstrijd_uitslag);
-  const verplaatsbaar = ["concept", "gepland", "uitgesteld"].includes(w.status);
-  const naamVan = (id: string | null) => (id ? teamNaam.get(id) ?? "?" : null);
-
-  // Verplaatsen: de tijdslots van de gekozen avond (standaard de huidige), met wat er staat.
-  const avond = (typeof zoek.avond === "string" && /^\d{4}-\d{2}-\d{2}$/.test(zoek.avond) ? zoek.avond : null) ?? w.datum;
+  const naamVan = (id: string | null) => (id ? teamNaam.get(id) ?? "?" : "?");
   const veldNaam = new Map(velden.map((v) => [v.id, v.naam]));
-  const metRonde = zoek.ruilen === "1";
-  const keuzes =
-    verplaatsbaar && avond && !metRonde
-      ? await avondSlots(supabase, faseId, avond).then(({ slots, alle }) =>
+  const slotWaarde = (s: Doel) => `${s.datum}|${s.starttijd}|${s.veldId}`;
+  const tijdVeld = (tijd: string | null | undefined, veld: string | null) => `${tijd?.slice(0, 5) ?? "—"} · ${veldNaam.get(veld ?? "") ?? "?"}`;
+
+  // Zonder datum valt er op "dezelfde dag" niets te kiezen: dan meteen de andere datums.
+  const anderedatum = verplaatsbaar && (zoek.verplaats === "ander" || !w.datum);
+  const dezelfdeDag =
+    verplaatsbaar && w.datum && !anderedatum
+      ? await dagSlots(supabase, faseId, w.datum).then(({ slots, alle }) =>
           slots.map((slot) => {
             const uitkomst = controleerVerplaatsing(w, slot, alle, (t) => teamNaam.get(t) ?? "?");
             const bezet = alle.find((x) => x.datum === slot.datum && x.starttijd?.slice(0, 5) === slot.starttijd && x.veld_id === slot.veldId);
-            return { slot, uitkomst, bezet, hier: bezet?.id === w.id };
+            return { slot, uitkomst, bezet, hierNu: bezet?.id === w.id };
           }),
         )
       : [];
-  // Ruilen met een andere speelronde: alleen de wedstrijden waarbij niemand dubbel komt te staan.
-  const ruilen: PlanWedstrijd[] = verplaatsbaar && metRonde && w.datum ? ruilOpties(w, await seizoenWedstrijden(supabase, faseId)) : [];
-  const naarSlot = (x: PlanWedstrijd) => `${x.datum}|${x.starttijd?.slice(0, 5)}|${x.veld_id}`;
+  const opties = anderedatum ? await andereDatumOpties(supabase, faseId, w, morgenIso()) : null;
+
+  const regelTeams = (x: Pick<PlanWedstrijd, "thuis_team_id" | "uit_team_id">) => (
+    <>
+      <span className="block sm:inline">{naamVan(x.thuis_team_id)}</span>
+      <span className="hidden text-zinc-400 sm:inline"> – </span>
+      <span className="block sm:inline">{naamVan(x.uit_team_id)}</span>
+    </>
+  );
+  const naarKnop = (slot: Doel, tekst: string) => (
+    <form action={verplaats}>
+      <ActieVelden {...av} id={w.id} slot={slotWaarde(slot)} />
+      <Knop soort="secundair">{tekst}</Knop>
+    </form>
+  );
 
   return (
     <>
@@ -71,97 +90,94 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
         titel={titel}
         uitleg={
           <>
-            <StatusLabel status={w.status} />{" "}
-            {w.datum ? datumKop(w.datum) : "Nog geen datum"}
+            <StatusLabel status={w.status} /> {w.datum ? `${datumKop(w.datum)} · ${tijdVeld(w.starttijd, w.veld_id)}` : "Nog geen datum"}
             {u && gespeeld && ` · uitslag ${u.score_thuis}–${u.score_uit}`}
           </>
         }
       />
       <Melding zoek={zoek} />
-      {verplaatsbaar && metRonde && (
-        <Kaart titel="Ruilen met een andere speelronde" className="mb-4">
-          <p className="mb-3 text-zinc-600">
-            Deze wedstrijd ruilt van plek met een wedstrijd op een andere avond. Alleen wedstrijden waarbij geen team twee keer op een
-            avond komt te staan, staan hieronder.
-          </p>
-          {ruilen.length === 0 ? (
-            <Leeg>Er is geen wedstrijd op een andere avond waarmee deze wedstrijd kan ruilen.</Leeg>
+
+      {verplaatsbaar && !anderedatum && (
+        <Kaart titel="Verplaatsen op dezelfde dag" className="mb-4">
+          {dezelfdeDag.length <= 1 ? (
+            <Leeg>Op deze dag zijn geen andere tijdslots.</Leeg>
           ) : (
             <ul className="flex flex-col divide-y divide-zinc-100 border-y border-zinc-100">
-              {ruilen.map((x) => (
-                <li key={x.id} className="flex min-h-12 items-center gap-3 py-1.5">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-zinc-500">
-                      {datumKop(x.datum!)} ·{" "}
-                      <span className="whitespace-nowrap">
-                        {x.starttijd?.slice(0, 5)} · {veldNaam.get(x.veld_id ?? "") ?? "?"}
-                      </span>
-                    </span>
-                    <span className="block sm:inline">{naamVan(x.thuis_team_id) ?? "?"}</span>
-                    <span className="hidden text-zinc-400 sm:inline"> – </span>
-                    <span className="block sm:inline">{naamVan(x.uit_team_id) ?? "?"}</span>
-                  </span>
-                  <form action={verplaats}>
-                    <ActieVelden {...av} id={w.id} slot={naarSlot(x)} />
-                    <Knop soort="secundair">Ruilen</Knop>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Link href={`${basis}/wedstrijd/${wedstrijdId}`} className="mt-3 inline-flex min-h-11 items-center text-zinc-600 underline">
-            Terug naar tijdslots kiezen
-          </Link>
-        </Kaart>
-      )}
-      {verplaatsbaar && !metRonde && (
-        <Kaart titel="Verplaatsen" className="mb-4">
-          <form method="get" className="mb-3 flex flex-wrap items-end gap-2">
-            <div className="min-w-0 flex-1">
-              <Invoer label="Avond" name="avond" type="date" defaultValue={avond ?? ""} required />
-            </div>
-            <Knop soort="secundair">Tijden tonen</Knop>
-          </form>
-          {avond && keuzes.length === 0 ? (
-            <Leeg>Op deze avond zijn geen speelmomenten. Kies een andere avond, of vul hieronder zelf een tijd en veld in.</Leeg>
-          ) : (
-            <ul className="flex flex-col divide-y divide-zinc-100 border-y border-zinc-100">
-              {keuzes.map(({ slot, uitkomst, bezet, hier }) => (
+              {dezelfdeDag.map(({ slot, uitkomst, bezet, hierNu }) => (
                 <li key={`${slot.starttijd}|${slot.veldId}`} className="flex min-h-12 items-center gap-3 py-1.5">
                   <span className="w-12 shrink-0 tabular-nums text-zinc-500">{slot.starttijd}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-zinc-500">{veldNaam.get(slot.veldId) ?? "?"}</span>
-                    {hier ? (
+                    {hierNu ? (
                       <span className="font-medium">Hier staat deze wedstrijd nu</span>
                     ) : bezet ? (
-                      <span>
-                        <span className="block sm:inline">{naamVan(bezet.thuis_team_id) ?? "?"}</span>
-                        <span className="hidden text-zinc-400 sm:inline"> – </span>
-                        <span className="block sm:inline">{naamVan(bezet.uit_team_id) ?? "?"}</span>
-                      </span>
+                      <span>{regelTeams(bezet)}</span>
                     ) : (
                       <span className="text-zinc-500">vrij</span>
                     )}
-                    {!uitkomst.ok && !hier && <span className="block text-sm text-zinc-500">{uitkomst.reden}</span>}
+                    {!uitkomst.ok && !hierNu && <span className="block text-sm text-zinc-500">{uitkomst.reden}</span>}
                   </span>
-                  {uitkomst.ok && (
-                    <form action={verplaats}>
-                      <ActieVelden {...av} id={w.id} slot={`${slot.datum}|${slot.starttijd}|${slot.veldId}`} />
-                      <Knop soort="secundair">{bezet ? "Ruilen" : "Hierheen"}</Knop>
-                    </form>
-                  )}
+                  {uitkomst.ok && naarKnop(slot, bezet ? "Ruilen" : "Hierheen")}
+                </li>
+              ))}
+            </ul>
+          )}
+          <KnopLink href={`${hier}?verplaats=ander`} soort="secundair" className="mt-4">
+            Naar een andere datum
+          </KnopLink>
+        </Kaart>
+      )}
+
+      {opties && (
+        <Kaart titel="Naar een andere datum" className="mb-4">
+          <p className="mb-3 text-zinc-600">Alleen de mogelijkheden waarbij geen team twee keer op een dag speelt.</p>
+          <h3 className="mb-1 font-medium text-zinc-900">Ruilen met een wedstrijd op een andere dag</h3>
+          {opties.ruilen.length === 0 ? (
+            <p className="mb-4 text-sm text-zinc-500">Er is geen wedstrijd waarmee deze wedstrijd kan ruilen.</p>
+          ) : (
+            <ul className="mb-4 flex flex-col divide-y divide-zinc-100 border-y border-zinc-100">
+              {opties.ruilen.map((x) => (
+                <li key={x.id} className="flex min-h-12 items-center gap-3 py-1.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm text-zinc-500">
+                      {datumKop(x.datum!)} · <span className="whitespace-nowrap">{tijdVeld(x.starttijd, x.veld_id)}</span>
+                    </span>
+                    {regelTeams(x)}
+                  </span>
+                  {naarKnop({ datum: x.datum!, starttijd: x.starttijd!.slice(0, 5), veldId: x.veld_id! }, "Ruilen")}
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3 className="mb-1 font-medium text-zinc-900">Vrije plekken</h3>
+          {opties.plekken.length === 0 ? (
+            <p className="text-sm text-zinc-500">Er is geen dag met een vrij tijdslot waarop beide teams vrij zijn.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-zinc-100 border-y border-zinc-100">
+              {opties.plekken.map(({ slot, soort }) => (
+                <li key={slot.datum} className="flex min-h-12 items-center gap-3 py-1.5">
+                  <span className="min-w-0 flex-1">
+                    {datumKop(slot.datum)}
+                    <span className="block text-sm text-zinc-500">
+                      {tijdVeld(slot.starttijd, slot.veldId)}
+                      {soort === "vrij" && " · ingestelde vrije datum"}
+                      {soort === "na_laatste" && " · na de laatste speelronde"}
+                    </span>
+                  </span>
+                  {naarKnop(slot, "Hierheen")}
                 </li>
               ))}
             </ul>
           )}
           {w.datum && (
-            <Link href={`${basis}/wedstrijd/${wedstrijdId}?ruilen=1`} className="mt-3 inline-flex min-h-11 items-center text-zinc-600 underline">
-              Ruilen met een wedstrijd op een andere avond
+            <Link href={hier} className="mt-3 inline-flex min-h-11 items-center text-zinc-600 underline">
+              Terug naar dezelfde dag
             </Link>
           )}
         </Kaart>
       )}
-      <Kaart titel={verplaatsbaar ? "Aanpassen" : undefined}>
+
+      <KlapKaart titel={teamsKiezen ? "Teams, datum en tijd" : verplaatsbaar ? "Zelf datum en tijd invullen" : "Datum en tijd"} dicht={verplaatsbaar && !teamsKiezen}>
         <form action={wijzigWedstrijd} className="flex flex-col gap-4">
           <ActieVelden {...av} id={w.id} />
           {teamsKiezen && (
@@ -183,6 +199,9 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
                 </Keuze>
               ))}
             </div>
+          )}
+          {verplaatsbaar && !teamsKiezen && (
+            <p className="text-sm text-zinc-600">Voor uitzonderingen. Een team kan nooit twee keer op een dag spelen.</p>
           )}
           <div className="grid gap-3 sm:grid-cols-3">
             <Invoer label="Datum" name="datum" type="date" defaultValue={w.datum ?? ""} />
@@ -210,7 +229,7 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
             </VerwijderKnop>
           </div>
         )}
-      </Kaart>
+      </KlapKaart>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { controleerVerplaatsing, ruilOpties, vrijeAvonden, type PlanWedstrijd } from "@/lib/verplaatsen";
+import { controleerVerplaatsing, ruilOpties, vrijeDagen, vrijePlekken, type PlanWedstrijd } from "@/lib/verplaatsen";
 
 const w = (id: string, datum: string, starttijd: string, veld: string, thuis: string, uit: string, status = "gepland"): PlanWedstrijd => ({
   id,
@@ -31,19 +31,19 @@ describe("wedstrijd verplaatsen", () => {
 
   it("naar een avond waar een team al speelt: geweigerd", () => {
     const r = controleerVerplaatsing(alle[0], { datum: "2027-01-15", starttijd: "21:00", veldId: "v1" }, alle);
-    expect(r).toEqual({ ok: false, reden: "A speelt die avond al." });
+    expect(r).toEqual({ ok: false, reden: "A speelt die dag al." });
   });
 
   it("ruilen tussen avonden: ook de andere wedstrijd mag op de oude avond niet botsen", () => {
     // C–D (avond 1) ruilen met E–F (avond 2): C, D spelen op avond 2 niet (A–C wel → C botst).
     expect(controleerVerplaatsing(alle[1], { datum: "2027-01-15", starttijd: "20:00", veldId: "v1" }, alle)).toEqual({
       ok: false,
-      reden: "C speelt die avond al.",
+      reden: "C speelt die dag al.",
     });
     // A–B ruilen met A–C: A–C komt op avond 1, waar C al tegen D speelt.
     expect(controleerVerplaatsing(alle[0], { datum: "2027-01-15", starttijd: "19:00", veldId: "v1" }, alle)).toEqual({
       ok: false,
-      reden: "Ruilen kan niet: C speelt op de oude avond al.",
+      reden: "Ruilen kan niet: C speelt op de oude dag al.",
     });
     // I–J (avond 1) ruilen met E–F (avond 2): niemand botst.
     const meer = [...alle, w("5", "2027-01-08", "21:00:00", "v1", "I", "J")];
@@ -83,9 +83,29 @@ describe("vrije avonden voor een hele speelavond", () => {
 
   it("ingestelde vrije datums (zonder wedstrijden, niet voorbij) en de eerste avond na de laatste ronde", () => {
     const zonder = ["2027-01-01", "2027-01-22", "2027-02-05", "2027-01-22"];
-    expect(vrijeAvonden(zonder, ["2027-02-12", "2027-02-19"], programma, "2027-01-05")).toEqual([
+    expect(vrijeDagen(zonder, ["2027-02-12", "2027-02-19"], programma, "2027-01-05")).toEqual([
       { datum: "2027-01-22", soort: "vrij" },
       { datum: "2027-02-12", soort: "na_laatste" },
     ]);
+  });
+});
+
+describe("vrije plekken op een andere dag", () => {
+  const programma = [
+    w("1", "2027-01-08", "19:00", "v1", "A", "B"),
+    w("2", "2027-01-15", "19:00", "v1", "A", "C"),
+    w("3", "2027-01-22", "19:00", "v1", "D", "E"),
+  ];
+  const slots = ["2027-01-15", "2027-01-22", "2027-01-29"].flatMap((datum) => ["19:00", "20:00"].map((starttijd) => ({ datum, starttijd, veldId: "v1" })));
+
+  it("alleen dagen waarop beide teams vrij zijn, met het eerste vrije tijdslot", () => {
+    expect(vrijePlekken(programma[0], programma, slots)).toEqual([
+      { datum: "2027-01-22", starttijd: "20:00", veldId: "v1" },
+      { datum: "2027-01-29", starttijd: "19:00", veldId: "v1" },
+    ]);
+  });
+
+  it("dagen die overgeslagen worden (toernooidagen bij een competitie) vallen af", () => {
+    expect(vrijePlekken(programma[0], programma, slots, new Set(["2027-01-22"])).map((s) => s.datum)).toEqual(["2027-01-29"]);
   });
 });

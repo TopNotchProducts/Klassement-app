@@ -151,5 +151,10 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
     naar een ingestelde vrije datum of de eerste speelavond na de laatste ronde; uitgesteld → gepland).
     273 tests groen, e2e `scratchpad/e2e/avond.mjs`, screenshots 19–21. Bevinding: bij een zuivere
     round-robin met precies één vrij team per avond is ruilen tussen rondes nooit mogelijk.
+- [x] Ronde 4 (2026-12-04): opzet met aantal klassen en play-offs ja/nee; loting "alleen uit eigen
+    klasse"; speelschema per fase (wekelijks of gekozen speeldagen, competitie slaat toernooidagen
+    over, supercup niet, conflicten getoond); loting plant meteen in, "Inplannen" met dezelfde
+    paringen, publiceren pas met datums; slepen weg, verplaatsen in twee stappen (zelfde dag →
+    andere datum), "Speeldag verplaatsen". e2e opnieuw (WAC-stand gelijk), screenshots 01–21 vervangen.
 - [ ] **Chokepoint 5: UX-akkoord van Bart op de toernooiconfiguratie** (nieuwe screenshots) ← WACHT OP BART
 - [ ] Daarna: stop voor de demo aan externe organisatoren.

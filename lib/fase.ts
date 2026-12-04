@@ -40,3 +40,8 @@ export function faseNaam(onderdeel: { naam: string; vorm: string }, fase: { type
   if (aantalFasen === 1 || (onderdeel.vorm === "competitie" && fase.type === "poule")) return onderdeel.naam;
   return `${onderdeel.naam} · ${FASE_TEKST[fase.type]}`;
 }
+
+/** Morgen in Europe/Amsterdam (YYYY-MM-DD): eerder verplaatsen heeft geen zin. */
+export function morgenIso(): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(new Date(Date.now() + 24 * 60 * 60 * 1000));
+}

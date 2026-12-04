@@ -33,18 +33,32 @@ export const regelsetSchema = z.object({
   /** Minuten; informatief en voor de planning. */
   wedstrijdduur: z.number().int().min(1).max(180).optional(),
   wedstrijdduur_finale: z.number().int().min(1).max(180).optional(),
-  /** Planning (poule- en lotingfase): eerste speeldag en datums zonder wedstrijden. */
+  /**
+   * Speelschema (poule- en lotingfase): `wekelijks` vanaf de eerste speeldag, zonder de datums in
+   * `zonder`; of `data`: alleen op de gekozen speeldagen. Bij een toernooi op gekozen speeldagen
+   * slaat de competitie die dagen over, tenzij `geen_competitie` uit staat. Zonder `schema` geldt
+   * de standaard: wekelijks voor een competitie, gekozen speeldagen voor een toernooi.
+   */
   planning: z
     .object({
+      schema: z.enum(["wekelijks", "data"]).optional(),
       begindatum: z.iso.date().optional(),
       zonder: z.array(z.iso.date()).default([]),
+      datums: z.array(z.iso.date()).default([]),
+      geen_competitie: z.boolean().default(true),
     })
-    .default({ zonder: [] }),
+    .default({ zonder: [], datums: [], geen_competitie: true }),
   /** Knockout: wat bij een gelijke stand. */
   bij_gelijk: z.enum(["strafschoppen"]).default("strafschoppen"),
 });
 
 export type Regelset = z.infer<typeof regelsetSchema>;
+export type Planning = Regelset["planning"];
+
+/** Het speelschema dat geldt: gekozen, of de standaard voor de vorm van het onderdeel. */
+export function speelschema(planning: Planning, vorm: "competitie" | "toernooi"): "wekelijks" | "data" {
+  return planning.schema ?? (vorm === "competitie" ? "wekelijks" : "data");
+}
 
 /** Leest een regelset uit de database; onbekende of ontbrekende velden krijgen de standaard. */
 export function leesRegelset(json: unknown): Regelset {

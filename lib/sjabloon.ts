@@ -5,8 +5,7 @@ import type { Regelset } from "./regelset";
 export const SJABLONEN = {
   competitie: {
     titel: "Competitie",
-    uitleg:
-      "Iedereen speelt tegen iedereen in de eigen klasse, één of meer keer. Wil je daarna play-offs, vul dan hieronder een of meer knockouts in.",
+    uitleg: "Iedereen speelt tegen iedereen in de eigen klasse, één of meer keer. Eventueel met play-offs na afloop.",
   },
   poules_knockouts: {
     titel: "Poules → knockout",
@@ -33,7 +32,7 @@ export interface KnockoutKeuze {
 
 export interface SjabloonKeuze {
   sjabloon: Sjabloon;
-  /** Namen van de klassen/poules, of een aantal (dan Poule A, B, …). */
+  /** Namen van de klassen/poules, of een aantal (dan 1e klasse, 2e klasse … of Poule A, B, …). */
   poules: string[] | number;
   /** Poulefase: hoe vaak speelt elk team tegen elk ander team. */
   keer?: number;
@@ -81,11 +80,13 @@ export function bouwStructuur(keuze: SjabloonKeuze): { structuur?: Structuur; fo
     poules =
       typeof keuze.poules === "number"
         ? Number.isInteger(keuze.poules) && keuze.poules >= 1 && keuze.poules <= POULENAMEN.length
-          ? Array.from({ length: keuze.poules }, (_, i) => `Poule ${POULENAMEN[i]}`)
+          ? Array.from({ length: keuze.poules }, (_, i) => (vorm === "competitie" ? `${i + 1}e klasse` : `Poule ${POULENAMEN[i]}`))
           : []
         : keuze.poules.map((p) => p.trim()).filter(Boolean);
     const soort = vorm === "competitie" ? "klasse" : "poule";
-    if (poules.length === 0) return { fout: `Vul minstens één ${soort} in.` };
+    if (poules.length === 0) {
+      return { fout: typeof keuze.poules === "number" ? `Kies hoeveel ${soort}n (1 tot en met ${POULENAMEN.length}).` : `Vul minstens één ${soort} in.` };
+    }
     if (poules.length > POULENAMEN.length) return { fout: `Hooguit ${POULENAMEN.length} ${soort}n.` };
     if (new Set(poules.map((p) => p.toLowerCase())).size !== poules.length) return { fout: `Twee ${soort}n hebben dezelfde naam.` };
   }

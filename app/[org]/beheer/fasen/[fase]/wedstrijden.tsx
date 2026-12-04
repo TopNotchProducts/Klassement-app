@@ -1,6 +1,5 @@
 // Weergave van het programma in het beheer: lijst per datum, conceptbalk en knockoutboom.
-// Zonder JavaScript werkt alles: een wedstrijd aantikken opent zijn bewerkpagina. Slepen
-// (groot scherm) is een extraatje bovenop.
+// Zonder JavaScript werkt alles: een wedstrijd aantikken opent zijn bewerkpagina.
 import Link from "next/link";
 import { WEDSTRIJD_STATUS_TEKST } from "@/lib/fase";
 import { rondeNaam } from "@/lib/knockout";
@@ -8,8 +7,7 @@ import { eerste } from "@/lib/stand";
 import { aantal } from "@/lib/tekst";
 import type { Database } from "@/lib/supabase/database.types";
 import { ActieVelden, Knop, VerwijderKnop } from "@/components/ui";
-import type { Doel, PlanWedstrijd } from "@/lib/verplaatsen";
-import { publiceer, verplaats, verwijderConcept } from "../acties";
+import { herplan, publiceer, verwijderConcept } from "../acties";
 import { ProgrammaLijst, type LijstDag } from "./programma-lijst";
 
 type Uitslag = { score_thuis: number; score_uit: number; winnaar_na_strafschoppen_team_id: string | null };
@@ -49,10 +47,28 @@ export function StatusLabel({ status }: { status: Wedstrijd["status"] }) {
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_KLEUR[status]}`}>{WEDSTRIJD_STATUS_TEKST[status]}</span>;
 }
 
-export function ConceptBalk({ wedstrijden, faseId, av }: { wedstrijden: Wedstrijd[]; faseId: string; av: Av }) {
+/**
+ * Concept: nog niet zichtbaar. Publiceren kan pas als elke wedstrijd een datum heeft (behalve bij
+ * een knockout, waar latere rondes pas later worden ingepland). `inplannen`: er is een speelschema,
+ * dus het concept kan (opnieuw) over de speeldagen worden verdeeld met dezelfde paringen.
+ */
+export function ConceptBalk({
+  wedstrijden,
+  faseId,
+  av,
+  knockout = false,
+  inplannen = false,
+}: {
+  wedstrijden: Wedstrijd[];
+  faseId: string;
+  av: Av;
+  knockout?: boolean;
+  inplannen?: boolean;
+}) {
   const concept = wedstrijden.filter((w) => w.status === "concept");
   if (concept.length === 0) return null;
   const zonderDatum = concept.filter((w) => !w.datum).length;
+  const geblokkeerd = !knockout && zonderDatum > 0;
   return (
     <div className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
@@ -60,15 +76,28 @@ export function ConceptBalk({ wedstrijden, faseId, av }: { wedstrijden: Wedstrij
           {aantal(concept.length, "wedstrijd staat", "wedstrijden staan")} in concept
         </p>
         <p className="text-sm text-amber-900">
-          Nog niet zichtbaar voor publiek en scheidsrechters. Schuif waar nodig en publiceer dan.
-          {zonderDatum > 0 && ` ${aantal(zonderDatum, "wedstrijd heeft", "wedstrijden hebben")} nog geen datum.`}
+          Nog niet zichtbaar voor publiek en scheidsrechters.
+          {geblokkeerd
+            ? ` ${aantal(zonderDatum, "wedstrijd heeft", "wedstrijden hebben")} nog geen datum. ${
+                inplannen ? "Plan ze in op de speeldagen" : "Kies eerst de speeldagen bij Speelschema"
+              }; daarna kun je publiceren.`
+            : " Controleer en verplaats waar nodig, en publiceer dan."}
+          {!geblokkeerd && knockout && zonderDatum > 0 && ` ${aantal(zonderDatum, "wedstrijd heeft", "wedstrijden hebben")} nog geen datum.`}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <form action={publiceer}>
-          <ActieVelden {...av} fase_id={faseId} />
-          <Knop>Publiceren</Knop>
-        </form>
+        {inplannen && !knockout && (
+          <form action={herplan}>
+            <ActieVelden {...av} fase_id={faseId} />
+            <Knop soort={geblokkeerd ? "primair" : "secundair"}>{geblokkeerd ? "Inplannen" : "Opnieuw inplannen"}</Knop>
+          </form>
+        )}
+        {!geblokkeerd && (
+          <form action={publiceer}>
+            <ActieVelden {...av} fase_id={faseId} />
+            <Knop>Publiceren</Knop>
+          </form>
+        )}
         <VerwijderKnop actie={verwijderConcept} vraag="Alle conceptwedstrijden van deze fase verwijderen?">
           <ActieVelden {...av} fase_id={faseId} />
         </VerwijderKnop>
@@ -97,8 +126,7 @@ export function knockoutNamen(wedstrijden: Wedstrijd[], bracketNaam: string) {
 
 /**
  * Programma per datum, en per datum een kopje per zaal/veld met de tijden onder elkaar.
- * Een wedstrijd aantikken opent de bewerkpagina; op een groot scherm kun je slepen naar een
- * ander tijdslot (de vrije plekken van die avonden staan er dan ook). Zonder datum onderaan.
+ * Een wedstrijd aantikken opent de bewerkpagina. Zonder datum onderaan.
  */
 export function WedstrijdLijst({
   wedstrijden,
@@ -106,72 +134,42 @@ export function WedstrijdLijst({
   velden,
   pouleNaam,
   basis,
-  slots = [],
-  alle = [],
-  av,
 }: {
   wedstrijden: Wedstrijd[];
   teamNaam: Map<string, string>;
   velden: Optie[];
   pouleNaam?: Map<string, string>;
   basis: string;
-  /** Alle tijdslots van de getoonde avonden (doelen om naartoe te slepen). */
-  slots?: Doel[];
-  /** Alle wedstrijden van het seizoen (voor de controle bij slepen). */
-  alle?: PlanWedstrijd[];
-  av: Av;
 }) {
   const veldVolgorde = new Map(velden.map((v, i) => [v.id, i]));
   const veldNaam = new Map(velden.map((v) => [v.id, v.naam]));
-  const tijd = (t: string | null) => t?.slice(0, 5) ?? null;
   const datums = [...new Set(wedstrijden.map((w) => w.datum))].sort((a, b) => (a ?? "9999").localeCompare(b ?? "9999"));
-  const bezet = new Set(alle.map((w) => `${w.datum}|${tijd(w.starttijd)}|${w.veld_id}`));
 
   const dagen: LijstDag[] = datums.map((datum) => {
     const vandaag = wedstrijden.filter((w) => w.datum === datum);
-    const vrij = datum ? slots.filter((s) => s.datum === datum && !bezet.has(`${s.datum}|${s.starttijd}|${s.veldId}`)) : [];
-    const veldIds = [...new Set([...vandaag.map((w) => w.veld_id), ...vrij.map((s) => s.veldId)])].sort(
-      (a, b) => (veldVolgorde.get(a ?? "") ?? 999) - (veldVolgorde.get(b ?? "") ?? 999),
-    );
+    const veldIds = [...new Set(vandaag.map((w) => w.veld_id))].sort((a, b) => (veldVolgorde.get(a ?? "") ?? 999) - (veldVolgorde.get(b ?? "") ?? 999));
     return {
       datum,
-      velden: veldIds.map((veldId) => {
-        const rijen = [
-          ...vandaag
-            .filter((w) => w.veld_id === veldId)
-            .map((w) => ({
-              slot: datum && w.starttijd && veldId ? { datum, starttijd: tijd(w.starttijd)!, veldId } : null,
-              wedstrijd: {
-                id: w.id,
-                datum: w.datum,
-                starttijd: w.starttijd,
-                veld_id: w.veld_id,
-                thuis_team_id: w.thuis_team_id,
-                uit_team_id: w.uit_team_id,
-                status: w.status,
-                thuis: teamNaam.get(w.thuis_team_id ?? "") ?? "?",
-                uit: teamNaam.get(w.uit_team_id ?? "") ?? "?",
-                klasse: (w.poule_id && pouleNaam?.get(w.poule_id)) || null,
-                score: scoreTekst(w),
-              },
-            })),
-          ...vrij.filter((s) => s.veldId === veldId).map((slot) => ({ slot, wedstrijd: null })),
-        ].sort((a, b) => (a.slot?.starttijd ?? a.wedstrijd?.starttijd ?? "99").localeCompare(b.slot?.starttijd ?? b.wedstrijd?.starttijd ?? "99"));
-        return { veldId, naam: veldId ? veldNaam.get(veldId) ?? "?" : null, rijen };
-      }),
+      velden: veldIds.map((veldId) => ({
+        veldId,
+        naam: veldId ? veldNaam.get(veldId) ?? "?" : null,
+        wedstrijden: vandaag
+          .filter((w) => w.veld_id === veldId)
+          .sort((a, b) => (a.starttijd ?? "99").localeCompare(b.starttijd ?? "99"))
+          .map((w) => ({
+            id: w.id,
+            status: w.status,
+            starttijd: w.starttijd,
+            thuis: teamNaam.get(w.thuis_team_id ?? "") ?? "?",
+            uit: teamNaam.get(w.uit_team_id ?? "") ?? "?",
+            klasse: (w.poule_id && pouleNaam?.get(w.poule_id)) || null,
+            score: scoreTekst(w),
+          })),
+      })),
     };
   });
 
-  return (
-    <ProgrammaLijst
-      dagen={dagen}
-      alle={alle}
-      teamNamen={Object.fromEntries(teamNaam)}
-      basis={basis}
-      verplaats={verplaats}
-      av={av}
-    />
-  );
+  return <ProgrammaLijst dagen={dagen} basis={basis} />;
 }
 
 function scoreTekst(w: Wedstrijd) {

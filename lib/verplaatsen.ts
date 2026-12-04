@@ -1,5 +1,5 @@
 // Een wedstrijd naar een ander tijdslot verplaatsen. Staat daar al een wedstrijd, dan ruilen
-// de twee van plek. Niet toegestaan: een team dat daardoor twee keer op één avond speelt, of
+// de twee van plek. Niet toegestaan: een team dat daardoor twee keer op één dag speelt, of
 // een plek waar al gespeeld is. Puur, zodat het beheer (slepen) en de server hetzelfde controleren.
 
 export interface PlanWedstrijd {
@@ -25,7 +25,7 @@ export type Verplaatsing = { ok: true; ruilMet: PlanWedstrijd | null } | { ok: f
 
 /**
  * Mag `w` naar `doel`? `alle` zijn alle wedstrijden van het seizoen (alle onderdelen), zodat ook
- * een bekerwedstrijd op dezelfde avond meetelt. `naam` geeft de teamnaam voor de uitleg.
+ * een bekerwedstrijd op dezelfde dag meetelt. `naam` geeft de teamnaam voor de uitleg.
  */
 export function controleerVerplaatsing(
   w: PlanWedstrijd,
@@ -51,22 +51,22 @@ export function controleerVerplaatsing(
     return teams(wie).find((t) => bezet.has(t)) ?? null;
   };
 
-  // Alleen bij een andere avond kan een team dubbel komen te staan.
+  // Alleen bij een andere dag kan een team dubbel komen te staan.
   if (w.datum !== doel.datum) {
     const t = dubbel(w, doel.datum);
-    if (t) return { ok: false, reden: `${naam(t)} speelt die avond al.` };
+    if (t) return { ok: false, reden: `${naam(t)} speelt die dag al.` };
     if (ruilMet) {
       const u = dubbel(ruilMet, w.datum);
-      if (u) return { ok: false, reden: `Ruilen kan niet: ${naam(u)} speelt op de oude avond al.` };
+      if (u) return { ok: false, reden: `Ruilen kan niet: ${naam(u)} speelt op de oude dag al.` };
     }
   }
   return { ok: true, ruilMet };
 }
 
 /**
- * Wedstrijden op andere avonden waarmee `w` kan ruilen. Als bijna iedereen elke avond speelt,
- * zijn dat vooral wedstrijden van een van de twee teams waarvan de tegenstander op de avond van
- * `w` vrij is (A–B ruilt met A–C als B op de andere avond en C op de eerste avond vrij is).
+ * Wedstrijden op andere dagen waarmee `w` kan ruilen. Als bijna iedereen elke speeldag speelt,
+ * zijn dat vooral wedstrijden van een van de twee teams waarvan de tegenstander op de dag van
+ * `w` vrij is (A–B ruilt met A–C als B op de andere dag en C op de eerste dag vrij is).
  */
 export function ruilOpties(w: PlanWedstrijd, alle: PlanWedstrijd[]): PlanWedstrijd[] {
   return alle
@@ -79,11 +79,28 @@ export function ruilOpties(w: PlanWedstrijd, alle: PlanWedstrijd[]): PlanWedstri
 }
 
 /**
- * Vrije avonden om een hele speelavond naartoe te verplaatsen: de ingestelde vrije datums (zonder
+ * Vrije plekken op een andere dag: dagen waarop geen van beide teams speelt en er een tijdslot vrij
+ * is, met het eerste vrije tijdslot. `slots` zijn alle tijdslots uit de speelmomenten in de periode;
+ * `overslaan` zijn dagen die niet mogen (bij een competitie: de toernooidagen).
+ */
+export function vrijePlekken(w: PlanWedstrijd, alle: PlanWedstrijd[], slots: Doel[], overslaan: Set<string> = new Set()): Doel[] {
+  const teams = [w.thuis_team_id, w.uit_team_id].filter(Boolean);
+  const bezet = new Set(alle.filter((x) => x.id !== w.id).map((x) => `${x.datum}|${tijd(x.starttijd)}|${x.veld_id}`));
+  const speelt = new Set(alle.filter((x) => x.id !== w.id && teams.some((t) => t === x.thuis_team_id || t === x.uit_team_id)).map((x) => x.datum));
+  const perDag = new Map<string, Doel>();
+  for (const s of slots) {
+    if (s.datum === w.datum || overslaan.has(s.datum) || speelt.has(s.datum) || perDag.has(s.datum)) continue;
+    if (!bezet.has(`${s.datum}|${s.starttijd}|${s.veldId}`)) perDag.set(s.datum, s);
+  }
+  return [...perDag.values()].sort((a, b) => a.datum.localeCompare(b.datum));
+}
+
+/**
+ * Vrije dagen om een hele speeldag naartoe te verplaatsen: de ingestelde vrije datums (zonder
  * wedstrijden, vanaf `vanaf`) en de eerste speeldatum na de laatste wedstrijd van het seizoen.
  * `speeldatums` zijn de datums uit de speelmomenten, oplopend.
  */
-export function vrijeAvonden(
+export function vrijeDagen(
   zonder: string[],
   speeldatums: string[],
   alle: PlanWedstrijd[],

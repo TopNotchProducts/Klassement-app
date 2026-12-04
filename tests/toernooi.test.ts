@@ -24,6 +24,10 @@ describe("toernooisjablonen", () => {
     expect(met.fasen.map((f) => f.type)).toEqual(["poule", "knockout"]);
     expect(met.doorstroom).toEqual([{ vanFase: 0, van: 1, tot: 2, naarFase: 1, naarBracket: 0 }]);
     expect(bouwStructuur({ sjabloon: "competitie", poules: [], knockouts: [] }).fout).toMatch(/klasse/);
+    // Een aantal: 1e klasse, 2e klasse …; bij poules Poule A, B …
+    expect(bouwStructuur({ sjabloon: "competitie", poules: 3, knockouts: [] }).structuur!.fasen[0].poules).toEqual(["1e klasse", "2e klasse", "3e klasse"]);
+    expect(bouwStructuur({ sjabloon: "poules_knockouts", poules: 2, knockouts: [{ naam: "K", van: 1, tot: 2 }] }).structuur!.fasen[0].poules).toEqual(["Poule A", "Poule B"]);
+    expect(bouwStructuur({ sjabloon: "competitie", poules: 0, knockouts: [] }).fout).toBe("Kies hoeveel klassen (1 tot en met 16).");
     expect(bouwStructuur({ sjabloon: "competitie", poules: ["A", "a"], knockouts: [] }).fout).toMatch(/dezelfde naam/);
   });
 

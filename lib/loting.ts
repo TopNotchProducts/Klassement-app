@@ -19,10 +19,12 @@ const sleutel = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 /**
  * Wie tegen wie mag:
  * - `willekeurig`: iedereen;
+ * - `eigen_klasse`: alleen tegen teams uit de eigen klasse;
  * - `andere_klasse`: niet tegen een team uit de eigen klasse;
  * - `elke_andere_klasse`: tegen één team uit elke andere klasse (perTeam = aantal klassen − 1).
  */
-export type LotingModus = "willekeurig" | "andere_klasse" | "elke_andere_klasse";
+export const LOTING_MODI = ["willekeurig", "eigen_klasse", "andere_klasse", "elke_andere_klasse"] as const;
+export type LotingModus = (typeof LOTING_MODI)[number];
 
 export interface LotingOpties {
   kans?: Kans;
@@ -64,6 +66,7 @@ export function lootWedstrijden(teams: string[], perTeam: number, opties: Kans |
       if (modus === "willekeurig") return true;
       const ka = klasse.get(a);
       const kb = klasse.get(b);
+      if (modus === "eigen_klasse") return ka !== undefined && ka === kb;
       if (ka !== undefined && ka === kb) return false;
       if (modus === "elke_andere_klasse" && strikt) {
         return !tegenKlasse.get(a)!.has(kb ?? "") && !tegenKlasse.get(b)!.has(ka ?? "");
