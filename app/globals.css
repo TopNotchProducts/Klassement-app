@@ -1,22 +1,68 @@
 @import "tailwindcss";
 
+/*
+ * Klassement-huisstijl (bron: docs/huisstijl.md). Kleuren alleen via deze tokens, nooit losse
+ * hexwaarden in componenten. Kalklijn nooit als tekst- of randkleur op een lichte achtergrond.
+ */
 :root {
-  --background: #f8fafc;
-  --foreground: #18181b;
-  /* Huisstijlkleur; per organisatie overschreven in de layout. */
-  --merk: #1d4ed8;
-  --merk-2: #0f172a;
+  --k-nacht: #0f1b2d;
+  --k-nacht-2: #1e2c44;
+  --k-kalk: #c6f24e;
+  --k-kalk-tint: #e7f9b8;
+  --k-kalk-donker: #4f7a00;
+  --k-inkt: #16181d;
+  --k-leisteen: #4a505c;
+  --k-zaal: #f4f6f8;
+  --k-lijn: #e3e6eb;
+
+  /* Clubkleur: per organisatie gezet op de publieke layout (lib/clubkleur.ts). */
+  --club: var(--k-nacht);
+  --club-tekst: #ffffff;
+  --club-tint: #e2e4e7;
+  --club-streep: var(--k-nacht);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-nacht: var(--k-nacht);
+  --color-nacht-2: var(--k-nacht-2);
+  --color-kalk: var(--k-kalk);
+  --color-kalk-tint: var(--k-kalk-tint);
+  --color-kalk-donker: var(--k-kalk-donker);
+  --color-inkt: var(--k-inkt);
+  --color-leisteen: var(--k-leisteen);
+  --color-zaal: var(--k-zaal);
+  --color-lijn: var(--k-lijn);
+  --color-club: var(--club);
+  --color-club-tekst: var(--club-tekst);
+  --color-club-tint: var(--club-tint);
+  --color-club-streep: var(--club-streep);
+
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-kop: var(--font-barlow), var(--font-inter), system-ui, sans-serif;
+
+  --radius-knop: 10px;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  background: var(--k-zaal);
+  color: var(--k-inkt);
+  font-family: var(--font-sans);
+}
+
+/* Koppen en cijfers: Barlow Semi Condensed. Cijfers in standen en scores: tabular-nums. */
+h1,
+h2,
+h3 {
+  font-family: var(--font-kop);
+}
+h1,
+h2 {
+  font-weight: 700;
+}
+h3 {
+  font-weight: 600;
+}
+table,
+.cijfers {
+  font-variant-numeric: tabular-nums;
 }

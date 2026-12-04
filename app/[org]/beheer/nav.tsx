@@ -28,7 +28,7 @@ export function BeheerNav({ slug }: { slug: string }) {
                 href={href}
                 aria-current={actief ? "page" : undefined}
                 className={`inline-flex min-h-11 items-center border-b-4 px-3 text-sm font-medium ${
-                  actief ? "border-[var(--merk)] text-white" : "border-transparent text-white/75 hover:text-white"
+                  actief ? "border-kalk text-white" : "border-transparent text-white/75 hover:text-white"
                 }`}
               >
                 {label}

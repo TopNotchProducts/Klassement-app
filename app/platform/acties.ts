@@ -1,4 +1,5 @@
 "use server";
+import { KLASSEMENT } from "@/lib/clubkleur";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { vereisPlatformBeheerder } from "@/lib/auth";
@@ -18,7 +19,7 @@ export async function maakOrganisatie(formData: FormData) {
   if (slugFout) terugMet("/platform", "fout", slugFout);
 
   const supabase = await createClient();
-  const { error } = await supabase.from("organisatie").insert({ naam, slug });
+  const { error } = await supabase.from("organisatie").insert({ naam, slug, kleur_primair: KLASSEMENT.nacht });
   if (error) terugMet("/platform", "fout", foutmelding(error, { bestaatAl: `Het webadres "${slug}" is al in gebruik.` }));
   revalidatePath("/platform");
   terugMet("/platform", "ok", `${naam} is aangemaakt.`);

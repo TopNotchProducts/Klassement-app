@@ -13,7 +13,7 @@ export default async function Import({ params, searchParams }: PageProps<"/[org]
 
   return (
     <>
-      <Link href={`/${org}/beheer/spelers`} className="mb-3 inline-block text-sm text-zinc-600 underline">
+      <Link href={`/${org}/beheer/spelers`} className="mb-3 inline-block text-sm text-leisteen underline">
         ← Spelers
       </Link>
       <PaginaKop

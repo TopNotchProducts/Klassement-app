@@ -7,8 +7,8 @@ export function PaginaKop({ titel, uitleg, actie }: { titel: string; uitleg?: Re
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{titel}</h1>
-        {uitleg && <p className="mt-1 max-w-prose text-zinc-600">{uitleg}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight text-inkt">{titel}</h1>
+        {uitleg && <p className="mt-1 max-w-prose text-leisteen">{uitleg}</p>}
       </div>
       {actie}
     </div>
@@ -17,8 +17,8 @@ export function PaginaKop({ titel, uitleg, actie }: { titel: string; uitleg?: Re
 
 export function Kaart({ titel, children, className = "" }: { titel?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5 ${className}`}>
-      {titel && <h2 className="mb-3 text-lg font-semibold text-zinc-900">{titel}</h2>}
+    <section className={`rounded-xl border border-lijn bg-white p-4 shadow-sm sm:p-5 ${className}`}>
+      {titel && <h2 className="mb-3 text-lg font-semibold text-inkt">{titel}</h2>}
       {children}
     </section>
   );
@@ -30,9 +30,9 @@ export function KlapKaart({ titel, dicht, children, className = "" }: { titel: s
   return (
     <Kaart className={className}>
       <details>
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-lg font-semibold text-zinc-900">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-lg font-semibold text-inkt">
           {titel}
-          <span className="text-sm font-normal text-zinc-500">openen</span>
+          <span className="text-sm font-normal text-leisteen">openen</span>
         </summary>
         <div className="mt-2">{children}</div>
       </details>
@@ -41,8 +41,9 @@ export function KlapKaart({ titel, dicht, children, className = "" }: { titel: s
 }
 
 const knopStijl = {
-  primair: "bg-[var(--merk)] text-white hover:opacity-90",
-  secundair: "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50",
+  // Beheer is Klassement: kalklijn als vlak met nachtblauwe tekst (13,3:1).
+  primair: "bg-kalk text-nacht hover:brightness-95",
+  secundair: "border-[1.5px] border-nacht bg-transparent text-nacht hover:bg-zaal",
   gevaar: "bg-red-600 text-white hover:bg-red-700",
 } as const;
 
@@ -54,7 +55,7 @@ export function Knop({
   return (
     <button
       type="submit"
-      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 font-medium transition ${knopStijl[soort]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-knop px-4 font-semibold transition ${knopStijl[soort]} ${className}`}
       {...props}
     />
   );
@@ -67,7 +68,7 @@ export function KnopLink({
 }: ComponentProps<typeof Link> & { soort?: keyof typeof knopStijl }) {
   return (
     <Link
-      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 font-medium transition ${knopStijl[soort]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-knop px-4 font-semibold transition ${knopStijl[soort]} ${className}`}
       {...props}
     />
   );
@@ -75,17 +76,17 @@ export function KnopLink({
 
 /** Gestijlde bestandskiezer (de knop zelf volgt de taal van de browser). */
 export const BESTAND =
-  "min-h-11 text-base text-zinc-700 file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border file:border-zinc-300 file:bg-white file:px-4 file:font-medium file:text-zinc-800 hover:file:bg-zinc-50";
+  "min-h-11 text-base text-leisteen file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border file:border-leisteen/40 file:bg-white file:px-4 file:font-medium file:text-inkt hover:file:bg-zaal";
 
 const invoerStijl =
-  "min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 focus:border-[var(--merk)] focus:outline-none focus:ring-2 focus:ring-[var(--merk)]/30";
+  "min-h-11 w-full rounded-knop border border-leisteen/40 bg-white px-3 text-base text-inkt focus:border-nacht focus:outline-none focus:ring-2 focus:ring-nacht/20";
 
 export function Invoer({ label, hulp, ...props }: ComponentProps<"input"> & { label: string; hulp?: string }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-sm font-medium text-zinc-800">{label}</span>
+      <span className="text-sm font-medium text-inkt">{label}</span>
       <input className={invoerStijl} {...props} />
-      {hulp && <span className="text-sm text-zinc-500">{hulp}</span>}
+      {hulp && <span className="text-sm text-leisteen">{hulp}</span>}
     </label>
   );
 }
@@ -93,9 +94,9 @@ export function Invoer({ label, hulp, ...props }: ComponentProps<"input"> & { la
 export function Tekstvak({ label, hulp, ...props }: ComponentProps<"textarea"> & { label: string; hulp?: string }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-sm font-medium text-zinc-800">{label}</span>
+      <span className="text-sm font-medium text-inkt">{label}</span>
       <textarea className={`${invoerStijl} min-h-32 py-2 font-mono text-sm`} {...props} />
-      {hulp && <span className="text-sm text-zinc-500">{hulp}</span>}
+      {hulp && <span className="text-sm text-leisteen">{hulp}</span>}
     </label>
   );
 }
@@ -108,22 +109,22 @@ export function Keuze({
 }: ComponentProps<"select"> & { label: string; hulp?: string }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-sm font-medium text-zinc-800">{label}</span>
+      <span className="text-sm font-medium text-inkt">{label}</span>
       <select className={invoerStijl} {...props}>
         {children}
       </select>
-      {hulp && <span className="text-sm text-zinc-500">{hulp}</span>}
+      {hulp && <span className="text-sm text-leisteen">{hulp}</span>}
     </label>
   );
 }
 
 export function Vinkje({ label, hulp, ...props }: ComponentProps<"input"> & { label: string; hulp?: string }) {
   return (
-    <label className="flex min-h-11 items-start gap-3 py-2">
-      <input type="checkbox" className="mt-1 size-5 accent-[var(--merk)]" {...props} />
+    <label className="flex min-h-11 items-start gap-3 py-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+      <input type="checkbox" className="mt-1 size-5 accent-nacht" {...props} />
       <span>
-        <span className="text-zinc-800">{label}</span>
-        {hulp && <span className="block text-sm text-zinc-500">{hulp}</span>}
+        <span className="text-inkt">{label}</span>
+        {hulp && <span className="block text-sm text-leisteen">{hulp}</span>}
       </span>
     </label>
   );
@@ -175,13 +176,13 @@ export function VerwijderKnop({
 export function Toevoegen({ label, open = false, children }: { label: string; open?: boolean; children: ReactNode }) {
   return (
     <details className="mt-3" open={open}>
-      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium text-[var(--merk)]">
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium text-kalk-donker">
         <span aria-hidden className="inline-flex size-6 items-center justify-center rounded-full border border-current text-base leading-none">
           +
         </span>
         {label}
       </summary>
-      <div className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3">{children}</div>
+      <div className="mt-2 rounded-lg border border-lijn bg-zaal p-3">{children}</div>
     </details>
   );
 }
@@ -196,9 +197,9 @@ export function Bewerkbaar({ naam, details, children }: { naam: ReactNode; detai
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3">
         <span className="min-w-0">
           <span className="font-medium">{naam}</span>
-          {details && <span className="ml-2 text-sm text-zinc-500">{details}</span>}
+          {details && <span className="ml-2 text-sm text-leisteen">{details}</span>}
         </span>
-        <span className="shrink-0 text-sm text-zinc-500">wijzigen</span>
+        <span className="shrink-0 text-sm text-leisteen">wijzigen</span>
       </summary>
       <div className="flex flex-col gap-2 pb-3">{children}</div>
     </details>
@@ -206,7 +207,7 @@ export function Bewerkbaar({ naam, details, children }: { naam: ReactNode; detai
 }
 
 export function Leeg({ children }: { children: ReactNode }) {
-  return <p className="rounded-lg border border-dashed border-zinc-300 p-4 text-center text-zinc-500">{children}</p>;
+  return <p className="rounded-lg border border-dashed border-leisteen/40 p-4 text-center text-leisteen">{children}</p>;
 }
 
 /** Verborgen velden die elke beheer-actie nodig heeft (zie lib/beheer.ts). */
@@ -230,7 +231,7 @@ export function Schakelaar({ label, aan, href, uit, hulp }: { label: string; aan
   const baan = (
     <span
       aria-hidden
-      className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition ${aan && !uit ? "bg-[var(--merk)]" : "bg-zinc-300"}`}
+      className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition ${aan && !uit ? "bg-nacht" : "bg-leisteen/40"}`}
     >
       <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${aan && !uit ? "left-[1.375rem]" : "left-0.5"}`} />
     </span>
@@ -238,19 +239,19 @@ export function Schakelaar({ label, aan, href, uit, hulp }: { label: string; aan
   const tekst = (
     <span className="min-w-0">
       <span className="block">{label}</span>
-      {hulp && <span className="block text-sm text-zinc-500">{hulp}</span>}
+      {hulp && <span className="block text-sm text-leisteen">{hulp}</span>}
     </span>
   );
   if (uit) {
     return (
-      <span role="switch" aria-checked={false} aria-disabled className="flex min-h-11 cursor-not-allowed items-center gap-3 py-1 text-zinc-400">
+      <span role="switch" aria-checked={false} aria-disabled className="flex min-h-11 cursor-not-allowed items-center gap-3 py-1 text-leisteen/60">
         {baan}
         {tekst}
       </span>
     );
   }
   return (
-    <Link href={href} role="switch" aria-checked={aan} className="flex min-h-11 items-center gap-3 rounded-lg py-1 text-zinc-800 hover:bg-zinc-50">
+    <Link href={href} role="switch" aria-checked={aan} className="flex min-h-11 items-center gap-3 rounded-lg py-1 text-inkt hover:bg-zaal">
       {baan}
       {tekst}
     </Link>

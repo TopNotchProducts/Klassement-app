@@ -13,7 +13,7 @@ export default async function Import({ params, searchParams }: PageProps<"/[org]
     <>
       <FaseKop org={org} data={data} actief="programma" zoek={zoek} />
       <Kaart titel="Wedstrijden importeren">
-        <div className="mb-4 max-w-prose text-sm text-zinc-600">
+        <div className="mb-4 max-w-prose text-sm text-leisteen">
           <p>
             Eén wedstrijd per regel: <strong>thuis; uit</strong>, en eventueel <strong>datum; tijd; veld</strong>. Een kopregel mag, en Excel
             (opslaan als CSV) werkt ook. De teams moeten al bestaan; ze worden automatisch aan deze fase toegevoegd.

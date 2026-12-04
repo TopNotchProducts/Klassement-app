@@ -18,7 +18,7 @@ export function ImportFormulier({ org, seizoenId }: { org: string; seizoenId: st
         </p>
       )}
       <label className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-zinc-800">Bestand (.csv)</span>
+        <span className="text-sm font-medium text-inkt">Bestand (.csv)</span>
         <input type="file" name="bestand" accept=".csv,text/csv,text/plain" className={BESTAND} />
       </label>
       <Tekstvak
@@ -47,7 +47,7 @@ export function ImportFormulier({ org, seizoenId }: { org: string; seizoenId: st
           {status.regels.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="text-zinc-500">
+                <thead className="text-leisteen">
                   <tr>
                     <th className="py-1 pr-2">Naam</th>
                     <th className="py-1 pr-2">Nr</th>
@@ -55,7 +55,7 @@ export function ImportFormulier({ org, seizoenId }: { org: string; seizoenId: st
                     <th className="py-1">Actie</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100">
+                <tbody className="divide-y divide-lijn">
                   {status.regels.map((r) => (
                     <tr key={r.regel}>
                       <td className="py-1 pr-2">{r.naam}</td>

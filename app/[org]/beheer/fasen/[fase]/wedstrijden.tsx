@@ -35,7 +35,7 @@ type Av = { org: string; terug: string };
 
 const STATUS_KLEUR: Record<Wedstrijd["status"], string> = {
   concept: "bg-amber-100 text-amber-900",
-  gepland: "bg-zinc-100 text-zinc-700",
+  gepland: "bg-lijn/60 text-leisteen",
   bezig: "bg-blue-100 text-blue-900",
   bevestigd: "bg-green-100 text-green-900",
   afgelast: "bg-red-100 text-red-900",
@@ -221,7 +221,7 @@ export function Boom({
   };
   const team = (w: Wedstrijd, kant: "thuis" | "uit") => {
     const id = w[`${kant}_team_id`];
-    if (!id) return <span className="text-zinc-500">{herkomst(w, kant)}</span>;
+    if (!id) return <span className="text-leisteen">{herkomst(w, kant)}</span>;
     return <span className={winnaar(w) === id ? "font-semibold" : undefined}>{teamNaam.get(id)}</span>;
   };
   const score = (w: Wedstrijd, kant: "thuis" | "uit") => {
@@ -231,7 +231,7 @@ export function Boom({
     return (
       <span className="tabular-nums">
         {kant === "thuis" ? u.score_thuis : u.score_uit}
-        {winnaar && <span className="ml-1 text-xs text-zinc-500">(n.s.)</span>}
+        {winnaar && <span className="ml-1 text-xs text-leisteen">(n.s.)</span>}
       </span>
     );
   };
@@ -242,14 +242,14 @@ export function Boom({
       <div className="flex flex-col gap-4 md:hidden">
         {rondes.map((ronde, i) => (
           <section key={i}>
-            {wedstrijden.length > 1 && <h3 className="mb-1 text-sm font-semibold text-zinc-600">{rondeNaam(i + 1, aantalRondes)}</h3>}
-            <ul className="divide-y divide-zinc-100 border-y border-zinc-100">
+            {wedstrijden.length > 1 && <h3 className="mb-1 text-sm font-semibold text-leisteen">{rondeNaam(i + 1, aantalRondes)}</h3>}
+            <ul className="divide-y divide-lijn border-y border-lijn">
               {ronde.map((w) => (
                 <li key={w.id}>
-                  <Link href={`${basis}/wedstrijd/${w.id}`} className="block py-2 hover:bg-zinc-50">
+                  <Link href={`${basis}/wedstrijd/${w.id}`} className="block py-2 hover:bg-zaal">
                     <span className="flex items-baseline justify-between gap-2 text-sm">
-                      <span className="font-semibold text-zinc-700">{naam(w)}</span>
-                      <span className="text-zinc-500">
+                      <span className="font-semibold text-leisteen">{naam(w)}</span>
+                      <span className="text-leisteen">
                         <Wanneer w={w} veldNaam={veldNaam} />
                       </span>
                     </span>
@@ -277,20 +277,20 @@ export function Boom({
         <div className="flex min-w-max gap-4">
           {rondes.map((ronde, i) => (
             <div key={i} className="flex w-56 flex-col">
-              <h3 className="mb-2 text-sm font-semibold text-zinc-600">{wedstrijden.length > 1 ? rondeNaam(i + 1, aantalRondes) : bracketNaam}</h3>
+              <h3 className="mb-2 text-sm font-semibold text-leisteen">{wedstrijden.length > 1 ? rondeNaam(i + 1, aantalRondes) : bracketNaam}</h3>
               <ol className="flex flex-1 flex-col justify-around gap-3">
                 {ronde.map((w) => (
                   <li key={w.id}>
-                    <Link href={`${basis}/wedstrijd/${w.id}`} className="block rounded-lg border border-zinc-200 p-3 hover:border-[var(--merk)]">
+                    <Link href={`${basis}/wedstrijd/${w.id}`} className="block rounded-lg border border-lijn p-3 hover:border-nacht">
                       <span className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-zinc-700">{naam(w)}</span>
+                        <span className="font-semibold text-leisteen">{naam(w)}</span>
                         {!["concept", "gepland"].includes(w.status) && <StatusLabel status={w.status} />}
                       </span>
-                      <span className="mb-1 block text-xs text-zinc-500">
+                      <span className="mb-1 block text-xs text-leisteen">
                         <Wanneer w={w} veldNaam={veldNaam} />
                       </span>
                       {(["thuis", "uit"] as const).map((kant) => (
-                        <span key={kant} className="flex justify-between gap-2 border-t border-zinc-100 py-1 text-sm first-of-type:border-t-0">
+                        <span key={kant} className="flex justify-between gap-2 border-t border-lijn py-1 text-sm first-of-type:border-t-0">
                           {team(w, kant)}
                           {score(w, kant)}
                         </span>

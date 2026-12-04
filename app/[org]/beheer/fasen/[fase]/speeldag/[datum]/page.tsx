@@ -33,7 +33,7 @@ export default async function SpeeldagVerplaatsen({ params, searchParams }: Page
 
   return (
     <>
-      <Link href={basis} className="mb-3 inline-block text-sm text-zinc-600 underline">
+      <Link href={basis} className="mb-3 inline-block text-sm text-leisteen underline">
         ← {data.naam}
       </Link>
       <PaginaKop titel="Speeldag verplaatsen" uitleg={datumKop(datum)} />
@@ -44,26 +44,26 @@ export default async function SpeeldagVerplaatsen({ params, searchParams }: Page
         ) : (
           <form action={verplaatsHeleSpeeldag} className="flex flex-col gap-3">
             <ActieVelden org={org} terug={terug} naar={basis} fase_id={faseId} van={datum} />
-            <p className="text-zinc-600">
+            <p className="text-leisteen">
               {verplaatsbaar.length === 1 ? "De wedstrijd gaat" : `Alle ${verplaatsbaar.length} wedstrijden gaan`} naar de nieuwe datum, op
               dezelfde tijd en hetzelfde veld. Dat kan alleen naar een dag waarop nog niets gepland is.
               {gespeeld > 0 && ` ${gespeeld === 1 ? "Eén wedstrijd is" : `${gespeeld} wedstrijden zijn`} al gespeeld en blijft staan.`}
             </p>
             <fieldset className="flex flex-col">
-              <legend className="mb-1 text-sm font-medium text-zinc-800">Verplaatsen naar</legend>
+              <legend className="mb-1 text-sm font-medium text-inkt">Verplaatsen naar</legend>
               {keuzes.map((k, i) => (
                 <label key={k.datum} className="flex min-h-11 items-start gap-3 py-1">
-                  <input type="radio" name="nieuwe_datum" value={k.datum} defaultChecked={i === 0} className="mt-1 size-5 accent-[var(--merk)]" />
+                  <input type="radio" name="nieuwe_datum" value={k.datum} defaultChecked={i === 0} className="mt-1 size-5 accent-nacht" />
                   <span>
                     {datumKop(k.datum)}
-                    <span className="block text-sm text-zinc-500">
+                    <span className="block text-sm text-leisteen">
                       {k.soort === "vrij" ? "Ingestelde datum zonder wedstrijden" : "Eerste speeldag na de laatste speelronde"}
                     </span>
                   </span>
                 </label>
               ))}
               <label className="flex min-h-11 items-start gap-3 py-1">
-                <input type="radio" name="nieuwe_datum" value="" defaultChecked={keuzes.length === 0} className="mt-1 size-5 accent-[var(--merk)]" />
+                <input type="radio" name="nieuwe_datum" value="" defaultChecked={keuzes.length === 0} className="mt-1 size-5 accent-nacht" />
                 <span>Een andere datum</span>
               </label>
             </fieldset>
@@ -72,7 +72,7 @@ export default async function SpeeldagVerplaatsen({ params, searchParams }: Page
             </div>
             <div className="flex flex-wrap gap-2">
               <Knop>Speeldag verplaatsen</Knop>
-              <Link href={basis} className="inline-flex min-h-11 items-center px-3 text-zinc-600 underline">
+              <Link href={basis} className="inline-flex min-h-11 items-center px-3 text-leisteen underline">
                 Annuleren
               </Link>
             </div>
@@ -80,16 +80,16 @@ export default async function SpeeldagVerplaatsen({ params, searchParams }: Page
         )}
       </Kaart>
       <Kaart titel="Wedstrijden op deze dag">
-        <ul className="divide-y divide-zinc-100 border-y border-zinc-100">
+        <ul className="divide-y divide-lijn border-y border-lijn">
           {lijst.map((w) => (
             <li key={w.id} className="flex min-h-11 items-center gap-3 py-1.5">
-              <span className="w-12 shrink-0 tabular-nums text-zinc-500">{w.starttijd?.slice(0, 5) ?? "—"}</span>
+              <span className="w-12 shrink-0 tabular-nums text-leisteen">{w.starttijd?.slice(0, 5) ?? "—"}</span>
               <span className="min-w-0 flex-1">
                 <span className="block sm:inline">{teamNaam.get(w.thuis_team_id ?? "") ?? "?"}</span>
-                <span className="hidden text-zinc-400 sm:inline"> – </span>
+                <span className="hidden text-leisteen/60 sm:inline"> – </span>
                 <span className="block sm:inline">{teamNaam.get(w.uit_team_id ?? "") ?? "?"}</span>
               </span>
-              <span className="shrink-0 text-sm text-zinc-500">{veldNaam.get(w.veld_id ?? "") ?? ""}</span>
+              <span className="shrink-0 text-sm text-leisteen">{veldNaam.get(w.veld_id ?? "") ?? ""}</span>
             </li>
           ))}
         </ul>

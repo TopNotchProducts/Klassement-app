@@ -72,7 +72,7 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
 
       {fase.type === "poule" && !alGepubliceerd && (
         <KlapKaart titel={wedstrijden.length ? "Opnieuw genereren" : "Programma genereren"} dicht={wedstrijden.length > 0} className="mb-4">
-          <p className="mb-3 text-sm text-zinc-600">
+          <p className="mb-3 text-sm text-leisteen">
             Iedereen speelt {fase.regelset.keer_tegen_elkaar === 1 ? "één keer" : `${fase.regelset.keer_tegen_elkaar} keer`} tegen iedereen in
             de eigen {onderdeel.vorm === "competitie" ? "klasse" : "poule"} ({fase.poules.map((p) => `${p.naam}: ${aantal(teamsPerPoule.get(p.id) ?? 0, "team", "teams")}`).join(", ")}). De
             wedstrijden worden {schemaUitleg} verdeeld: elk team hooguit één keer per dag, en vroeg en laat eerlijk verdeeld.
@@ -103,14 +103,14 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
           ) : (
             <form action={loot} className="flex flex-col gap-3 [&:has(#modus-elke:checked)_.per-team]:hidden">
               <ActieVelden {...av} fase_id={faseId} />
-              <p className="text-sm text-zinc-600">
+              <p className="text-sm text-leisteen">
                 Elk van de {aantalTeams} teams krijgt tegenstanders door loting, nooit twee keer dezelfde. Per ronde speelt elk team één keer.
                 {heeftSpeelmomenten && heeftSchema && ` De wedstrijden worden ${schemaUitleg} verdeeld: elk team hooguit één keer per dag.`}
                 {!heeftSchema && " Kies de speeldagen bij Speelschema om de wedstrijden meteen in te plannen; anders krijgen ze nog geen datum."}
                 {wedstrijden.length > 0 && " Het huidige concept wordt vervangen."}
               </p>
               <fieldset className="flex flex-col gap-1">
-                <legend className="mb-1 text-sm font-medium text-zinc-800">Tegenstanders</legend>
+                <legend className="mb-1 text-sm font-medium text-inkt">Tegenstanders</legend>
                 {[
                   { id: "modus-vrij", waarde: "willekeurig", label: "Willekeurig", hulp: "Ook uit de eigen klasse.", klassen: false },
                   { id: "modus-eigen", waarde: "eigen_klasse", label: "Alleen uit de eigen klasse", hulp: undefined, klassen: true },
@@ -125,7 +125,7 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
                 ].map((m) => {
                   const uit = m.klassen && klassenHier.size < 2;
                   return (
-                    <label key={m.id} className={`flex min-h-11 items-start gap-3 py-1 ${uit ? "cursor-not-allowed text-zinc-400" : ""}`}>
+                    <label key={m.id} className={`flex min-h-11 items-start gap-3 py-1 ${uit ? "cursor-not-allowed text-leisteen/60" : ""}`}>
                       <input
                         type="radio"
                         id={m.id}
@@ -133,17 +133,17 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
                         value={m.waarde}
                         defaultChecked={m.waarde === "willekeurig"}
                         disabled={uit}
-                        className="mt-1 size-5 accent-[var(--merk)]"
+                        className="mt-1 size-5 accent-nacht"
                       />
                       <span>
                         {m.label}
-                        {m.hulp && !uit && <span className="block text-sm text-zinc-500">{m.hulp}</span>}
+                        {m.hulp && !uit && <span className="block text-sm text-leisteen">{m.hulp}</span>}
                       </span>
                     </label>
                   );
                 })}
                 {klassenHier.size < 2 && (
-                  <p className="text-sm text-zinc-500">De keuzes met klassen kunnen pas als de teams in een competitie met meerdere klassen zijn ingedeeld.</p>
+                  <p className="text-sm text-leisteen">De keuzes met klassen kunnen pas als de teams in een competitie met meerdere klassen zijn ingedeeld.</p>
                 )}
               </fieldset>
               <div className="per-team">
@@ -179,14 +179,14 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
                   </Leeg>
                 ) : null}
                 {losseWedstrijd && (
-                  <p className="mt-2 text-sm text-zinc-600">Tik op de wedstrijd om de teams, datum, tijd en het veld te kiezen.</p>
+                  <p className="mt-2 text-sm text-leisteen">Tik op de wedstrijd om de teams, datum, tijd en het veld te kiezen.</p>
                 )}
                 {!losseWedstrijd && open.length > 0 && (
                   <details className="mt-3">
-                    <summary className="min-h-11 cursor-pointer content-center font-medium text-[var(--merk)]">Rondes inplannen</summary>
+                    <summary className="min-h-11 cursor-pointer content-center font-medium text-kalk-donker">Rondes inplannen</summary>
                     <form action={planKnockout} className="mt-2 flex flex-col gap-3">
                       <ActieVelden {...av} bracket_id={b.id} />
-                      <p className="text-sm text-zinc-600">
+                      <p className="text-sm text-leisteen">
                         Kies per ronde een datum. Tijden en velden komen uit de speelmomenten. Twee rondes op dezelfde dag (zoals halve finale
                         en finale) kan: de latere ronde begint pas na de vorige.
                       </p>
@@ -211,18 +211,18 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
                 )}
                 {!doorstroom && !begonnen && !losseWedstrijd && (
                   <details className="mt-3" open={boom.length === 0}>
-                    <summary className="min-h-11 cursor-pointer content-center font-medium text-[var(--merk)]">
+                    <summary className="min-h-11 cursor-pointer content-center font-medium text-kalk-donker">
                       {boom.length ? "Schema opnieuw maken" : "Teams kiezen en schema maken"}
                     </summary>
                     <form action={maakBoom} className="mt-2 flex flex-col gap-3">
                       <ActieVelden {...av} bracket_id={b.id} />
-                      <p className="text-sm text-zinc-600">
+                      <p className="text-sm text-leisteen">
                         Geef elk deelnemend team een nummer: 1 is het sterkste team. Nummer 1 en 2 komen elkaar pas in de finale tegen. Bij een
                         aantal dat niet 2, 4, 8, 16 … is, krijgen de hoogste nummers een vrije eerste ronde. Laat leeg wie niet meedoet.
                       </p>
                       <ul className="grid gap-x-4 sm:grid-cols-2">
                         {teams.map((t) => (
-                          <li key={t.id} className="flex items-center justify-between gap-3 border-b border-zinc-100 py-1">
+                          <li key={t.id} className="flex items-center justify-between gap-3 border-b border-lijn py-1">
                             <label htmlFor={`seed-${b.id}-${t.id}`}>{t.naam}</label>
                             <input
                               id={`seed-${b.id}-${t.id}`}
@@ -230,7 +230,7 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
                               type="number"
                               min={1}
                               inputMode="numeric"
-                              className="min-h-11 w-20 rounded-lg border border-zinc-300 px-2 text-center"
+                              className="min-h-11 w-20 rounded-lg border border-leisteen/40 px-2 text-center"
                             />
                           </li>
                         ))}
@@ -288,7 +288,7 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
               <Knop className="sm:self-start">Toevoegen</Knop>
             </form>
           </Toevoegen>
-          <p className="text-sm text-zinc-600">
+          <p className="text-sm text-leisteen">
             Staat de indeling al in een spreadsheet? <Link className="underline" href={`${terug}/import`}>Importeer hem uit een bestand</Link>.
           </p>
         </Kaart>

@@ -38,7 +38,7 @@ export function WedstrijdImport({ org, faseId, pouleId }: { org: string; faseId:
         </div>
       )}
       <label className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-zinc-800">Bestand (.csv)</span>
+        <span className="text-sm font-medium text-inkt">Bestand (.csv)</span>
         <input type="file" name="bestand" accept=".csv,text/csv,text/plain" className={BESTAND} />
       </label>
       <Tekstvak

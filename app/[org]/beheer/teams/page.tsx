@@ -23,7 +23,7 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
       <Melding zoek={zoek} />
       <div className="flex flex-col gap-4">
         <Kaart titel={aantal(teams?.length ?? 0, "team", "teams")}>
-          <ul className="flex flex-col divide-y divide-zinc-100">
+          <ul className="flex flex-col divide-y divide-lijn">
             {(teams ?? []).map((t) => (
               <li key={t.id}>
                 <Bewerkbaar naam={t.naam}>

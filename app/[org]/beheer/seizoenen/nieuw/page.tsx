@@ -29,7 +29,7 @@ export default async function NieuwSeizoen({ params, searchParams }: PageProps<"
 
   return (
     <>
-      <Link href={`/${org}/beheer/seizoenen`} className="mb-3 inline-block text-sm text-zinc-600 underline">
+      <Link href={`/${org}/beheer/seizoenen`} className="mb-3 inline-block text-sm text-leisteen underline">
         ← Seizoenen
       </Link>
       <PaginaKop titel="Nieuw seizoen" uitleg="In drie stappen. Na het aanmaken deel je de teams in; alles is later nog aan te passen." />

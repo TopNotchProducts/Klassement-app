@@ -1,21 +1,24 @@
 "use server";
-import { beheerActie, tekst } from "@/lib/beheer";
+import { beheerActie, tekst, vinkje } from "@/lib/beheer";
+import { normaliseer } from "@/lib/clubkleur";
 import { foutmelding } from "@/lib/fouten";
 import { terugMet } from "@/lib/navigatie";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const KLEUR = /^#[0-9a-fA-F]{6}$/;
 const TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
 export async function wijzigHuisstijl(formData: FormData) {
   const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
   const naam = tekst(formData, "naam");
-  const kleur1 = tekst(formData, "kleur_primair");
-  const kleur2 = tekst(formData, "kleur_secundair");
+  // Een getypte kleurcode gaat voor de kleurkiezer (clubs kennen hun code vaak precies).
+  const kies = (veld: string) => normaliseer(tekst(formData, `${veld}_code`).replace(/^([0-9a-f]{6})$/i, "#$1")) ?? normaliseer(tekst(formData, veld));
+  const kleur1 = kies("kleur_primair");
+  const kleur2 = vinkje(formData, "tweede_kleur") ? kies("kleur_secundair") : null;
   if (!naam) terugMet(pad, "fout", "De naam mag niet leeg zijn.");
-  if (!KLEUR.test(kleur1) || !KLEUR.test(kleur2)) terugMet(pad, "fout", "Kies twee geldige kleuren.");
+  if (!kleur1) terugMet(pad, "fout", "Kies een geldige hoofdkleur, bijvoorbeeld #C8102E.");
+  if (vinkje(formData, "tweede_kleur") && !kleur2) terugMet(pad, "fout", "Kies een geldige tweede kleur, of zet de tweede kleur uit.");
 
-  const wijziging: { naam: string; kleur_primair: string; kleur_secundair: string; logo_url?: string | null } = {
+  const wijziging: { naam: string; kleur_primair: string; kleur_secundair: string | null; logo_url?: string | null } = {
     naam,
     kleur_primair: kleur1,
     kleur_secundair: kleur2,

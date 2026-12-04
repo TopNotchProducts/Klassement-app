@@ -66,18 +66,18 @@ export function FaseKop({
       : { href: `/${org}/beheer/seizoenen/${seizoen.id}`, tekst: seizoen.naam };
   return (
     <>
-      <Link href={terug.href} className="mb-3 inline-block text-sm text-zinc-600 underline">
+      <Link href={terug.href} className="mb-3 inline-block text-sm text-leisteen underline">
         ← {terug.tekst}
       </Link>
       <PaginaKop titel={naam} uitleg={seizoen.naam} />
-      <nav aria-label="Onderdelen van deze fase" className="-mt-3 mb-5 flex gap-1 overflow-x-auto border-b border-zinc-200">
+      <nav aria-label="Onderdelen van deze fase" className="-mt-3 mb-5 flex gap-1 overflow-x-auto border-b border-lijn">
         {tabs.map((t) => (
           <Link
             key={t.id}
             href={t.href}
             aria-current={t.id === actief ? "page" : undefined}
             className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 font-medium ${
-              t.id === actief ? "border-[var(--merk)] text-zinc-900" : "border-transparent text-zinc-600 hover:text-zinc-900"
+              t.id === actief ? "border-nacht text-inkt" : "border-transparent text-leisteen hover:text-inkt"
             }`}
           >
             {t.label}

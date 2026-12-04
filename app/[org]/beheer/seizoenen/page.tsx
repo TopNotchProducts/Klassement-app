@@ -27,18 +27,18 @@ export default async function Seizoenen({ params, searchParams }: PageProps<"/[o
         {(seizoenen ?? []).map((s) => (
           <li key={s.id}>
             <Link href={`/${org}/beheer/seizoenen/${s.id}`}>
-              <Kaart className="hover:border-zinc-400">
+              <Kaart className="hover:border-nacht">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-lg font-semibold">{s.naam}</span>
                   <span
                     className={`rounded-full px-3 py-1 text-sm ${
-                      s.status === "actief" ? "bg-green-100 text-green-800" : "bg-zinc-100 text-zinc-700"
+                      s.status === "actief" ? "bg-green-100 text-green-800" : "bg-lijn/60 text-leisteen"
                     }`}
                   >
                     {STATUS_TEKST[s.status]}
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-zinc-600">{s.onderdeel.map((o) => o.naam).join(" · ")}</p>
+                <p className="mt-1 text-sm text-leisteen">{s.onderdeel.map((o) => o.naam).join(" · ")}</p>
               </Kaart>
             </Link>
           </li>

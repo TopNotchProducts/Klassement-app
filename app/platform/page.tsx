@@ -5,8 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { Invoer, Kaart, Knop, Melding, PaginaKop, Toevoegen } from "@/components/ui";
 import { maakOrganisatie, voegBeheerderToe } from "./acties";
 import { SlugVelden } from "./slug-velden";
+import { KlassementKop } from "@/components/merk";
 
-export const metadata: Metadata = { title: "Platformbeheer · Klassement" };
+export const metadata: Metadata = { title: "Platformbeheer" };
 
 export default async function Platform({ searchParams }: PageProps<"/platform">) {
   await vereisPlatformBeheerder();
@@ -15,8 +16,10 @@ export default async function Platform({ searchParams }: PageProps<"/platform">)
   const { data: organisaties } = await supabase.from("organisatie").select("id, naam, slug").order("naam");
 
   return (
+    <>
+    <KlassementKop achtervoegsel="platform" />
     <main className="mx-auto w-full max-w-3xl px-4 py-8">
-      <Link href="/" className="mb-4 inline-block text-sm text-zinc-600 underline">
+      <Link href="/" className="mb-4 inline-block text-sm text-leisteen underline">
         ← Start
       </Link>
       <PaginaKop titel="Platformbeheer" uitleg="Organisaties aanmaken en de eerste beheerder toevoegen." />
@@ -24,7 +27,7 @@ export default async function Platform({ searchParams }: PageProps<"/platform">)
       <div className="flex flex-col gap-4">
         {(organisaties ?? []).map((o) => (
           <Kaart key={o.id} titel={o.naam}>
-            <p className="mb-3 text-sm text-zinc-600">
+            <p className="mb-3 text-sm text-leisteen">
               Webadres: <Link className="underline" href={`/${o.slug}/beheer`}>/{o.slug}</Link>
             </p>
             <Toevoegen label="Beheerder toevoegen">
@@ -44,5 +47,6 @@ export default async function Platform({ searchParams }: PageProps<"/platform">)
         </Toevoegen>
       </div>
     </main>
+    </>
   );
 }

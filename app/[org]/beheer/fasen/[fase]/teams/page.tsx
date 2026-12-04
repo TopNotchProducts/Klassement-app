@@ -29,7 +29,7 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
       <FaseKop org={org} data={data} actief="teams" zoek={zoek} />
       {fase.type === "poule" && (
         <Kaart titel={meer} className="mb-4">
-          <ul className="flex flex-col divide-y divide-zinc-100">
+          <ul className="flex flex-col divide-y divide-lijn">
             {fase.poules.map((p) => (
               <li key={p.id}>
                 <Bewerkbaar naam={p.naam} details={aantal(perPoule.get(p.id) ?? 0, "team", "teams")}>
@@ -74,12 +74,12 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
         <form action={deelKlassenIn} className="flex flex-col gap-4">
           <ActieVelden {...av} fase_id={faseId} />
           <Kaart>
-            <p className="mb-3 text-sm text-zinc-600">
+            <p className="mb-3 text-sm text-leisteen">
               {enkel
                 ? `${[...indeling.values()].length} van de ${(teams ?? []).length} teams doen mee.${fase.type === "handmatig" ? " Bij het invoeren of importeren van wedstrijden worden teams ook automatisch toegevoegd." : ""}`
                 : `Kies per team in welke ${een.toLowerCase()} het speelt.`}
             </p>
-            <ul className="flex flex-col divide-y divide-zinc-100">
+            <ul className="flex flex-col divide-y divide-lijn">
               {(teams ?? []).map((t) => (
                 <li key={t.id} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between">
                   <label htmlFor={`team-${t.id}`} className="font-medium">
@@ -89,7 +89,7 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
                     id={`team-${t.id}`}
                     name={`team:${t.id}`}
                     defaultValue={indeling.get(t.id) ?? ""}
-                    className="min-h-11 rounded-lg border border-zinc-300 bg-white px-3 sm:w-64"
+                    className="min-h-11 rounded-lg border border-leisteen/40 bg-white px-3 sm:w-64"
                   >
                     <option value="">Doet niet mee</option>
                     {fase.poules.map((p) => (

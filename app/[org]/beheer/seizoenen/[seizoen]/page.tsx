@@ -37,14 +37,14 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
 
   return (
     <>
-      <Link href={`/${org}/beheer/seizoenen`} className="mb-3 inline-block text-sm text-zinc-600 underline">
+      <Link href={`/${org}/beheer/seizoenen`} className="mb-3 inline-block text-sm text-leisteen underline">
         ← Seizoenen
       </Link>
       <PaginaKop titel={seizoen.naam} uitleg={STATUS_TEKST[seizoen.status]} />
       <Melding zoek={zoek} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Kaart titel="Competitie en toernooien">
-          <ul className="flex flex-col divide-y divide-zinc-100">
+          <ul className="flex flex-col divide-y divide-lijn">
             {onderdelen.map((o) => {
               const fasen = [...o.fase].sort((a, b) => a.volgorde - b.volgorde);
               const eersteFase = fasen[0];
@@ -65,7 +65,7 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
                 <li key={o.id} className="flex items-center justify-between gap-2 py-1">
                   <Link href={href} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center underline-offset-2 hover:underline">
                     <span className="font-medium">{o.naam}</span>
-                    <span className="text-sm text-zinc-500">{details} →</span>
+                    <span className="text-sm text-leisteen">{details} →</span>
                   </Link>
                   {fasen.length === 0 && (
                     <VerwijderKnop actie={verwijderOnderdeel} vraag={`${o.naam} verwijderen?`}>
@@ -86,20 +86,20 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
         </Kaart>
 
         <Kaart titel="Speelmomenten">
-          <p className="mb-3 text-sm text-zinc-600">Wanneer en waar wordt er gespeeld? Het programma wordt hier later op ingedeeld.</p>
+          <p className="mb-3 text-sm text-leisteen">Wanneer en waar wordt er gespeeld? Het programma wordt hier later op ingedeeld.</p>
           {velden.length === 0 && (
             <Leeg>
               Voeg eerst een <Link className="underline" href={`/${org}/beheer/locaties`}>locatie met velden</Link> toe.
             </Leeg>
           )}
-          <ul className="flex flex-col divide-y divide-zinc-100">
+          <ul className="flex flex-col divide-y divide-lijn">
             {speelmomenten.map((m) => (
               <li key={m.id} className="flex items-start justify-between gap-2 py-2">
                 <div>
                   <p className="font-medium">
                     {m.weekdag ? `Elke ${WEEKDAGEN[m.weekdag]}` : m.datum ? datumTekst(m.datum) : ""}
                   </p>
-                  <p className="text-sm text-zinc-600">
+                  <p className="text-sm text-leisteen">
                     {m.starttijden.map((t) => t.slice(0, 5)).join(", ")} ·{" "}
                     {m.velden.map((v) => veldNaam.get(v) ?? "?").join(", ")}
                   </p>
@@ -130,10 +130,10 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
                 </div>
                 <Invoer label="Starttijden" name="starttijden" placeholder="19:00, 20:00, 21:00" required />
                 <fieldset className="flex flex-col">
-                  <legend className="mb-1 text-sm font-medium text-zinc-800">Velden</legend>
+                  <legend className="mb-1 text-sm font-medium text-inkt">Velden</legend>
                   {velden.map((v) => (
                     <label key={v.id} className="flex min-h-11 items-center gap-3">
-                      <input type="checkbox" name="velden" value={v.id} defaultChecked className="size-5 accent-[var(--merk)]" />
+                      <input type="checkbox" name="velden" value={v.id} defaultChecked className="size-5 accent-nacht" />
                       {v.naam}
                     </label>
                   ))}

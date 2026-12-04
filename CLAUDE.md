@@ -124,6 +124,10 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
   altijd met `tabular-nums`.
 - **Kleuren alleen via CSS-variabelen of Tailwind-theme-tokens** (`--k-*`, `--club-*`), nooit
   losse hexwaarden in componenten.
+- **Waar het staat:** tokens en fonts in `app/globals.css` (Tailwind: `nacht`, `kalk`,
+  `kalk-donker`, `inkt`, `leisteen`, `zaal`, `lijn`, `club`, `club-tekst`, `club-tint`,
+  `club-streep`; `font-kop`; `rounded-knop`), het merk in `components/merk.tsx`, de publieke
+  bouwstenen (kop, LIVE-pil, voet) in `components/club.tsx`, de berekening in `lib/clubkleur.ts`.
 
 ### Conventies
 - **Taal:** het domein in het Nederlands (tabellen, kolommen, routes, UI). Code-identifiers

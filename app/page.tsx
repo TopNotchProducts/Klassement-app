@@ -2,14 +2,16 @@ import Link from "next/link";
 import { huidigeGebruiker, isPlatformBeheerder } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { KnopLink } from "@/components/ui";
+import { Beeldmerk, KlassementKop } from "@/components/merk";
 
 export default async function Start() {
   const gebruiker = await huidigeGebruiker();
   if (!gebruiker) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
-        <h1 className="text-3xl font-semibold tracking-tight">Klassement</h1>
-        <p className="text-zinc-600">Competitiebeheer voor clubs</p>
+      <main className="flex flex-1 flex-col items-center justify-center gap-4 bg-nacht px-4 text-center text-white">
+        <Beeldmerk className="size-16" />
+        <h1 className="font-kop text-5xl font-bold tracking-tight">klassement</h1>
+        <p className="text-white/80">Competitiebeheer voor clubs: programma, uitslagen en standen onder je eigen naam.</p>
         <KnopLink href="/login">Inloggen</KnopLink>
       </main>
     );
@@ -32,23 +34,26 @@ export default async function Start() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-8">
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Klassement</h1>
+    <>
+    <KlassementKop
+      rechts={
         <form action="/uitloggen" method="post">
-          <button className="min-h-11 px-2 text-sm text-zinc-600 underline">Uitloggen</button>
+          <button className="min-h-11 px-2 text-sm text-white/80 underline hover:text-white">Uitloggen</button>
         </form>
-      </div>
-      <p className="mb-4 text-zinc-600">Ingelogd als {gebruiker.email}</p>
+      }
+    />
+    <main className="mx-auto w-full max-w-2xl px-4 py-8">
+      <h1 className="mb-1 text-2xl tracking-tight">Je organisaties</h1>
+      <p className="mb-4 text-leisteen">Ingelogd als {gebruiker.email}</p>
       <ul className="flex flex-col gap-3">
         {[...organisaties].map(([slug, o]) => (
           <li key={slug}>
             <Link
               href={o.rollen.includes("beheerder") ? `/${slug}/beheer` : `/${slug}`}
-              className="flex min-h-14 items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 shadow-sm hover:border-zinc-400"
+              className="flex min-h-14 items-center justify-between rounded-xl border border-lijn bg-white px-4 shadow-sm hover:border-nacht"
             >
               <span className="font-medium">{o.naam}</span>
-              <span className="text-sm text-zinc-500">{o.rollen.join(", ")}</span>
+              <span className="text-sm text-leisteen">{o.rollen.join(", ")}</span>
             </Link>
           </li>
         ))}
@@ -56,7 +61,7 @@ export default async function Start() {
           <li>
             <Link
               href="/platform"
-              className="flex min-h-14 items-center rounded-xl border border-dashed border-zinc-300 px-4 text-zinc-700 hover:border-zinc-500"
+              className="flex min-h-14 items-center rounded-xl border border-dashed border-leisteen/40 px-4 text-leisteen hover:border-nacht"
             >
               Platformbeheer: alle organisaties
             </Link>
@@ -64,8 +69,9 @@ export default async function Start() {
         )}
       </ul>
       {organisaties.size === 0 && !platform && (
-        <p className="text-zinc-600">Je bent nog geen lid van een organisatie. Vraag je bestuur om je toe te voegen.</p>
+        <p className="text-leisteen">Je bent nog geen lid van een organisatie. Vraag je bestuur om je toe te voegen.</p>
       )}
     </main>
+    </>
   );
 }

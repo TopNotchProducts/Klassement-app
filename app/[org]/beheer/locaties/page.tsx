@@ -23,7 +23,7 @@ export default async function Locaties({ params, searchParams }: PageProps<"/[or
           const velden = [...l.veld].sort((a, b) => a.volgorde - b.volgorde || a.naam.localeCompare(b.naam));
           return (
             <Kaart key={l.id} titel={`${l.naam}${l.plaats ? ` · ${l.plaats}` : ""}`}>
-              <ul className="mb-2 flex flex-col divide-y divide-zinc-100">
+              <ul className="mb-2 flex flex-col divide-y divide-lijn">
                 {velden.map((v) => (
                   <li key={v.id}>
                     <Bewerkbaar naam={v.naam}>
@@ -48,8 +48,8 @@ export default async function Locaties({ params, searchParams }: PageProps<"/[or
                   <Knop className="sm:self-start">Toevoegen</Knop>
                 </form>
               </Toevoegen>
-              <div className="border-t border-zinc-100 pt-1">
-                <Bewerkbaar naam={<span className="text-sm font-normal text-zinc-600">Locatie zelf</span>}>
+              <div className="border-t border-lijn pt-1">
+                <Bewerkbaar naam={<span className="text-sm font-normal text-leisteen">Locatie zelf</span>}>
                   <form action={wijzigLocatie} className="flex flex-col gap-3">
                     <ActieVelden {...av} id={l.id} />
                     <Invoer label="Naam" name="naam" defaultValue={l.naam} required />

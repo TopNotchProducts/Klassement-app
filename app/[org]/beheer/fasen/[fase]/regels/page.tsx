@@ -56,20 +56,20 @@ export default async function Regels({ params, searchParams }: PageProps<"/[org]
                 </Keuze>
               )}
               <fieldset>
-                <legend className="mb-1 text-sm font-medium text-zinc-800">Bij gelijke stand beslist, in deze volgorde:</legend>
-                <p className="mb-2 text-sm text-zinc-500">
+                <legend className="mb-1 text-sm font-medium text-inkt">Bij gelijke stand beslist, in deze volgorde:</legend>
+                <p className="mb-2 text-sm text-leisteen">
                   “Onderling resultaat” kijkt alleen naar de wedstrijden tussen de teams die gelijk staan. Bij “punten per wedstrijd” tellen
                   doelsaldo en doelpunten ook per wedstrijd. “Loting” leg je vast op de stand-pagina als het zover is.
                 </p>
                 <ol className="flex flex-col gap-2">
                   {TIEBREAKERS.map((_, i) => (
                     <li key={i} className="flex items-center gap-3">
-                      <span className="w-5 text-right tabular-nums text-zinc-500">{i + 1}.</span>
+                      <span className="w-5 text-right tabular-nums text-leisteen">{i + 1}.</span>
                       <select
                         name={`tiebreaker_${i}`}
                         aria-label={`Tiebreaker ${i + 1}`}
                         defaultValue={r.tiebreakers[i] ?? ""}
-                        className="min-h-11 flex-1 rounded-lg border border-zinc-300 bg-white px-3"
+                        className="min-h-11 flex-1 rounded-lg border border-leisteen/40 bg-white px-3"
                       >
                         <option value="">—</option>
                         {TIEBREAKERS.map((t) => (
@@ -88,7 +88,7 @@ export default async function Regels({ params, searchParams }: PageProps<"/[org]
 
         <Kaart titel="Speelduur">
           {knockout && (
-            <p className="mb-3 text-sm text-zinc-600">Bij een gelijke stand na de speeltijd beslissen strafschoppen; de scheidsrechter vult de winnaar in.</p>
+            <p className="mb-3 text-sm text-leisteen">Bij een gelijke stand na de speeltijd beslissen strafschoppen; de scheidsrechter vult de winnaar in.</p>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Invoer label="Minuten per wedstrijd" name="wedstrijdduur" type="number" min={1} max={180} defaultValue={r.wedstrijdduur ?? ""} />

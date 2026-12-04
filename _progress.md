@@ -166,3 +166,16 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
   - [x] `npm run types` hing op een bevestigingsvraag van de Supabase CLI; opgelost met `--yes`, types opnieuw gegenereerd.
   - Barts eigen doorloop van Fase 2 staat nog open.
   - CLAUDE.md is ~355 regels (richtlijn ~300): eventueel functionele specificatie naar docs/ verplaatsen.
+
+## Fase 3b — Huisstijl doorvoeren (2026-12-04)
+- [x] Tokens uit `docs/huisstijl.md` in `app/globals.css` + Tailwind-theme; Inter + Barlow Semi Condensed via `next/font` (Geist weg).
+- [x] `lib/clubkleur.ts` (luminantie, contrast, tekst wit/inkt, tint 12 %, te-licht-terugval) + `tests/clubkleur.test.ts` (testgevallen uit huisstijl.md).
+- [x] Merk: `components/merk.tsx` (beeldmerk, woordmerk, via klassement, clubchip, Klassement-kop); `app/icon.svg`, `app/apple-icon.png`, `app/manifest.ts`, PWA-iconen in `public/icons/` (gemaakt uit `docs/huisstijl/app-icoon.svg`).
+- [x] Beheer in Klassement-stijl: nachtblauwe kop met chip van de club, kalklijn-knoppen, oude merkkleur/zinc vervangen door tokens.
+- [x] Start, inloggen en platform in Klassement-stijl; nieuwe organisatie krijgt standaard nachtblauw.
+- [x] Publiek: `/[org]` (route group `(publiek)`) in clubkleur: kop met logo, tabs Programma/Stand, LIVE-pil, eigen-teamrij (tint + streep), "via klassement". Volledige publieke pagina's volgen in Fase 4.
+- [x] Huisstijlpagina: clubkleur verplicht (kiezer of code), tweede kleur optioneel, voorbeeld + waarschuwing bij te lichte kleur.
+- [x] Screenshots `docs/screenshots/fase-3b/` (rood, geel, wit, wit + groen; 360 en desktop), geen overloop. Script: `scratchpad/e2e/huisstijl.mjs`.
+- [ ] **UX-akkoord van Bart op de huisstijl** ← WACHT OP BART
+- Bevinding voor Fase 4: conceptwedstrijden zijn via RLS publiek leesbaar (`using (true)`); de publieke pagina filtert ze nu weg. Een RLS-aanpassing is chokepoint 2 (diff tonen, akkoord vragen).
+

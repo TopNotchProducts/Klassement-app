@@ -85,7 +85,7 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
   const regelTeams = (x: Pick<PlanWedstrijd, "thuis_team_id" | "uit_team_id">) => (
     <>
       <span className="block sm:inline">{naamVan(x.thuis_team_id)}</span>
-      <span className="hidden text-zinc-400 sm:inline"> – </span>
+      <span className="hidden text-leisteen/60 sm:inline"> – </span>
       <span className="block sm:inline">{naamVan(x.uit_team_id)}</span>
     </>
   );
@@ -98,7 +98,7 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
 
   return (
     <>
-      <Link href={basis} className="mb-3 inline-block text-sm text-zinc-600 underline">
+      <Link href={basis} className="mb-3 inline-block text-sm text-leisteen underline">
         ← {faseNaam}
       </Link>
       <PaginaKop
@@ -117,20 +117,20 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
           {dezelfdeDag.length <= 1 ? (
             <Leeg>Op deze dag zijn geen andere tijdslots.</Leeg>
           ) : (
-            <ul className="flex flex-col divide-y divide-zinc-100 border-y border-zinc-100">
+            <ul className="flex flex-col divide-y divide-lijn border-y border-lijn">
               {dezelfdeDag.map(({ slot, uitkomst, bezet, hierNu }) => (
                 <li key={`${slot.starttijd}|${slot.veldId}`} className="flex min-h-12 items-center gap-3 py-1.5">
-                  <span className="w-12 shrink-0 tabular-nums text-zinc-500">{slot.starttijd}</span>
+                  <span className="w-12 shrink-0 tabular-nums text-leisteen">{slot.starttijd}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-zinc-500">{veldNaam.get(slot.veldId) ?? "?"}</span>
+                    <span className="block text-sm text-leisteen">{veldNaam.get(slot.veldId) ?? "?"}</span>
                     {hierNu ? (
                       <span className="font-medium">Hier staat deze wedstrijd nu</span>
                     ) : bezet ? (
                       <span>{regelTeams(bezet)}</span>
                     ) : (
-                      <span className="text-zinc-500">vrij</span>
+                      <span className="text-leisteen">vrij</span>
                     )}
-                    {!uitkomst.ok && !hierNu && <span className="block text-sm text-zinc-500">{uitkomst.reden}</span>}
+                    {!uitkomst.ok && !hierNu && <span className="block text-sm text-leisteen">{uitkomst.reden}</span>}
                   </span>
                   {uitkomst.ok && naarKnop(slot, bezet ? "Ruilen" : "Hierheen")}
                 </li>
@@ -145,8 +145,8 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
 
       {opties && (
         <Kaart titel="Naar een andere datum" className="mb-4">
-          <p className="mb-3 text-zinc-600">Alleen de mogelijkheden waarbij geen team twee keer op een dag speelt.</p>
-          <h3 className="mb-1 font-medium text-zinc-900">Ruilen met een wedstrijd op een andere dag</h3>
+          <p className="mb-3 text-leisteen">Alleen de mogelijkheden waarbij geen team twee keer op een dag speelt.</p>
+          <h3 className="mb-1 font-medium text-inkt">Ruilen met een wedstrijd op een andere dag</h3>
           <div className="mb-2 grid sm:grid-cols-2 sm:gap-x-6" role="group" aria-label="Filters">
             {filterKeuzes.map((f) => (
               <Schakelaar
@@ -159,19 +159,19 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
               />
             ))}
           </div>
-          <p className="mb-2 text-sm text-zinc-500">
+          <p className="mb-2 text-sm text-leisteen">
             {ruilen.length === opties.ruilen.length ? `${opties.ruilen.length} mogelijk` : `${ruilen.length} van ${opties.ruilen.length} mogelijk`}
           </p>
           {ruilen.length === 0 ? (
-            <p className="mb-4 text-sm text-zinc-500">
+            <p className="mb-4 text-sm text-leisteen">
               {opties.ruilen.length ? "Geen wedstrijd die bij deze filters past." : "Er is geen wedstrijd waarmee deze wedstrijd kan ruilen."}
             </p>
           ) : (
-            <ul className="mb-4 flex flex-col divide-y divide-zinc-100 border-y border-zinc-100">
+            <ul className="mb-4 flex flex-col divide-y divide-lijn border-y border-lijn">
               {ruilen.map((x) => (
                 <li key={x.id} className="flex min-h-12 items-center gap-3 py-1.5">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-zinc-500">
+                    <span className="block text-sm text-leisteen">
                       {datumKop(x.datum!)} · <span className="whitespace-nowrap">{tijdVeld(x.starttijd, x.veld_id)}</span>
                       {metKlassen && x.poule_id && ` · ${pouleNaam.get(x.poule_id) ?? "andere klasse"}`}
                     </span>
@@ -182,16 +182,16 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
               ))}
             </ul>
           )}
-          <h3 className="mb-1 font-medium text-zinc-900">Vrije plekken</h3>
+          <h3 className="mb-1 font-medium text-inkt">Vrije plekken</h3>
           {opties.plekken.length === 0 ? (
-            <p className="text-sm text-zinc-500">Er is geen dag met een vrij tijdslot waarop beide teams vrij zijn.</p>
+            <p className="text-sm text-leisteen">Er is geen dag met een vrij tijdslot waarop beide teams vrij zijn.</p>
           ) : (
-            <ul className="flex flex-col divide-y divide-zinc-100 border-y border-zinc-100">
+            <ul className="flex flex-col divide-y divide-lijn border-y border-lijn">
               {opties.plekken.map(({ slot, soort }) => (
                 <li key={slot.datum} className="flex min-h-12 items-center gap-3 py-1.5">
                   <span className="min-w-0 flex-1">
                     {datumKop(slot.datum)}
-                    <span className="block text-sm text-zinc-500">
+                    <span className="block text-sm text-leisteen">
                       {tijdVeld(slot.starttijd, slot.veldId)}
                       {soort === "vrij" && " · ingestelde vrije datum"}
                       {soort === "na_laatste" && " · na de laatste speelronde"}
@@ -203,7 +203,7 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
             </ul>
           )}
           {w.datum && (
-            <Link href={hier} className="mt-3 inline-flex min-h-11 items-center text-zinc-600 underline">
+            <Link href={hier} className="mt-3 inline-flex min-h-11 items-center text-leisteen underline">
               Terug naar dezelfde dag
             </Link>
           )}
@@ -234,7 +234,7 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
             </div>
           )}
           {verplaatsbaar && !teamsKiezen && (
-            <p className="text-sm text-zinc-600">Voor uitzonderingen. Een team kan nooit twee keer op een dag spelen.</p>
+            <p className="text-sm text-leisteen">Voor uitzonderingen. Een team kan nooit twee keer op een dag spelen.</p>
           )}
           <div className="grid gap-3 sm:grid-cols-3">
             <Invoer label="Datum" name="datum" type="date" defaultValue={w.datum ?? ""} />
@@ -250,13 +250,13 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
           </div>
           <div className="flex flex-wrap gap-2">
             <Knop>Opslaan</Knop>
-            <Link href={basis} className="inline-flex min-h-11 items-center px-3 text-zinc-600 underline">
+            <Link href={basis} className="inline-flex min-h-11 items-center px-3 text-leisteen underline">
               Annuleren
             </Link>
           </div>
         </form>
         {["concept", "gepland"].includes(w.status) && !w.bracket_id && (
-          <div className="mt-4 border-t border-zinc-100 pt-3">
+          <div className="mt-4 border-t border-lijn pt-3">
             <VerwijderKnop actie={verwijderWedstrijd} vraag="Deze wedstrijd verwijderen?">
               <ActieVelden {...av} id={w.id} />
             </VerwijderKnop>

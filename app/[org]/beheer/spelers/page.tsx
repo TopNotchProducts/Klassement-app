@@ -63,15 +63,15 @@ export default async function Spelers({ params, searchParams }: PageProps<"/[org
         <div className="flex flex-col gap-4">
           {groepen.map((g) => (
             <Kaart key={g.id || "zonder"} titel={`${g.naam} (${g.spelers.length})`}>
-              <ul className="flex flex-col divide-y divide-zinc-100">
+              <ul className="flex flex-col divide-y divide-lijn">
                 {g.spelers.map((s) => (
                   <li key={s.id}>
                     <details>
                       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3">
-                        <span className="w-8 text-right tabular-nums text-zinc-500">{s.rugnummer ?? ""}</span>
+                        <span className="w-8 text-right tabular-nums text-leisteen">{s.rugnummer ?? ""}</span>
                         <span className="flex-1 font-medium">{s.naam}</span>
-                        {s.verborgen && <span className="rounded bg-zinc-100 px-2 text-xs text-zinc-600">verborgen</span>}
-                        <span className="text-sm text-zinc-500">wijzigen</span>
+                        {s.verborgen && <span className="rounded bg-lijn/60 px-2 text-xs text-leisteen">verborgen</span>}
+                        <span className="text-sm text-leisteen">wijzigen</span>
                       </summary>
                       <form action={wijzigSpeler} className="flex flex-col gap-2 pb-3">
                         <ActieVelden {...av} id={s.id} />
@@ -108,7 +108,7 @@ export default async function Spelers({ params, searchParams }: PageProps<"/[org
                 <Knop className="sm:self-start">Toevoegen</Knop>
               </form>
             </Toevoegen>
-            <p className="text-sm text-zinc-600">Veel spelers tegelijk? Gebruik “Importeren uit Excel/CSV” bovenaan.</p>
+            <p className="text-sm text-leisteen">Veel spelers tegelijk? Gebruik “Importeren uit Excel/CSV” bovenaan.</p>
           </Kaart>
         </div>
       </div>

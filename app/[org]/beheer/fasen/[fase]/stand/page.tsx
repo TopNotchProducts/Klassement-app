@@ -24,7 +24,7 @@ function Tabel({ groep, gemiddeld, grenzen }: { groep: StandGroep; gemiddeld: bo
     <div className="-mx-4 overflow-x-auto sm:-mx-5">
       <table className="w-full min-w-[34rem] text-sm">
         <thead>
-          <tr className="border-b border-zinc-200 text-left text-zinc-500">
+          <tr className="border-b border-lijn text-left text-leisteen">
             <th className="py-2 pl-4 pr-2 font-medium sm:pl-5">#</th>
             <th className="py-2 pr-2 font-medium">Team</th>
             {kolommen.map((k) => (
@@ -38,8 +38,8 @@ function Tabel({ groep, gemiddeld, grenzen }: { groep: StandGroep; gemiddeld: bo
         </thead>
         <tbody>
           {groep.regels.map((r, i) => (
-            <tr key={r.teamId} className={`border-b ${grenzen.has(i + 1) ? "border-zinc-400" : "border-zinc-100"}`}>
-              <td className="py-2 pl-4 pr-2 tabular-nums text-zinc-500 sm:pl-5">{r.positie}</td>
+            <tr key={r.teamId} className={`border-b ${grenzen.has(i + 1) ? "border-leisteen/60" : "border-lijn"}`}>
+              <td className="py-2 pl-4 pr-2 tabular-nums text-leisteen sm:pl-5">{r.positie}</td>
               <td className="py-2 pr-2">
                 <span className="font-medium">{r.naam}</span>
                 {r.correctie !== 0 && <span className="ml-1 text-xs text-red-700">({r.correctie > 0 ? "+" : ""}{r.correctie} pnt correctie)</span>}
@@ -106,7 +106,7 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
   return (
     <>
       <FaseKop org={org} data={data} actief="stand" zoek={zoek} />
-      <p className="mb-4 max-w-prose text-sm text-zinc-600">{uitleg}. Alleen gespeelde (bevestigde) wedstrijden tellen mee.</p>
+      <p className="mb-4 max-w-prose text-sm text-leisteen">{uitleg}. Alleen gespeelde (bevestigde) wedstrijden tellen mee.</p>
 
       <div className="flex flex-col gap-4">
         {stand.groepen.map((g) => {
@@ -129,7 +129,7 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
                 <form key={groep[0].teamId} action={legLotingVast} className="mt-3 flex flex-col gap-2 rounded-lg border border-amber-300 p-3">
                   <ActieVelden {...av} fase_id={faseId} />
                   <p className="font-medium">Loting voor plek {groep[0].positie}</p>
-                  <p className="text-sm text-zinc-600">Deze teams staan na alle regels gelijk. Loot (bijvoorbeeld met de hand) en vul de uitkomst in.</p>
+                  <p className="text-sm text-leisteen">Deze teams staan na alle regels gelijk. Loot (bijvoorbeeld met de hand) en vul de uitkomst in.</p>
                   {groep.map((r, i) => (
                     <label key={r.teamId} className="flex items-center justify-between gap-3">
                       <span>{r.naam}</span>
@@ -140,7 +140,7 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
                         max={groep.length}
                         defaultValue={i + 1}
                         required
-                        className="min-h-11 w-20 rounded-lg border border-zinc-300 px-2 text-center"
+                        className="min-h-11 w-20 rounded-lg border border-leisteen/40 px-2 text-center"
                       />
                     </label>
                   ))}
@@ -155,7 +155,7 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
 
         {doorstroom.length > 0 && (
           <Kaart titel="Doorstroming">
-            <p className="mb-3 text-sm text-zinc-600">
+            <p className="mb-3 text-sm text-leisteen">
               {stand.open > 0
                 ? `Er ${stand.open === 1 ? "is nog 1 wedstrijd" : `zijn nog ${stand.open} wedstrijden`} niet gespeeld of bevestigd. De stand kan dus nog veranderen.`
                 : alleGespeeld
@@ -169,11 +169,11 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
                     Nr. {u.regel.van}–{u.regel.tot}
                     {perPoule ? " van elke poule" : ""}
                   </span>{" "}
-                  → {u.regel.naar} <span className="text-zinc-500">({aantal(u.teams.length, "team", "teams")})</span>
+                  → {u.regel.naar} <span className="text-leisteen">({aantal(u.teams.length, "team", "teams")})</span>
                   {doorstroom[i].gevuld && <span className="block text-sm text-amber-800">Heeft al een schema; dat wordt vervangen zolang er nog niet gespeeld is.</span>}
                 </li>
               ))}
-              {afvallers && <li className="text-zinc-600">{afvallers}</li>}
+              {afvallers && <li className="text-leisteen">{afvallers}</li>}
             </ul>
             {uitkomst.flatMap((u) => [...u.blokkades.map((p) => ({ p, blok: true })), ...u.waarschuwingen.map((p) => ({ p, blok: false }))]).map(({ p, blok }) => (
               <p key={p} className={`mb-2 rounded-lg px-3 py-2 text-sm ${blok ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>

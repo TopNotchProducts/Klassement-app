@@ -33,23 +33,23 @@ export default async function Overzicht({ params }: PageProps<"/[org]/beheer">) 
     <>
       <PaginaKop titel="Overzicht" uitleg="Zet je competitie op in deze volgorde. Je kunt later altijd terug." />
       <Kaart>
-        <ol className="flex flex-col divide-y divide-zinc-100">
+        <ol className="flex flex-col divide-y divide-lijn">
           {stappen.map((s, i) => (
             <li key={s.href}>
-              <Link href={s.href} className="flex min-h-16 items-center gap-4 py-2 hover:bg-zinc-50">
+              <Link href={s.href} className="flex min-h-16 items-center gap-4 py-2 hover:bg-zaal">
                 <span
                   className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                    s.klaar ? "bg-green-600 text-white" : "bg-zinc-100 text-zinc-700"
+                    s.klaar ? "bg-green-600 text-white" : "bg-lijn/60 text-leisteen"
                   }`}
                   aria-label={s.klaar ? "klaar" : "nog te doen"}
                 >
                   {s.klaar ? "✓" : i + 1}
                 </span>
                 <span className="flex-1">
-                  <span className="block font-medium text-zinc-900">{s.titel}</span>
-                  <span className="text-sm text-zinc-500">{s.tekst}</span>
+                  <span className="block font-medium text-inkt">{s.titel}</span>
+                  <span className="text-sm text-leisteen">{s.tekst}</span>
                 </span>
-                <span aria-hidden className="text-zinc-400">›</span>
+                <span aria-hidden className="text-leisteen/60">›</span>
               </Link>
             </li>
           ))}

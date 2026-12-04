@@ -49,16 +49,16 @@ export function Speelschema({
             { id: "schema-data", waarde: "data", label: "Op gekozen speeldagen", hulp: "Bijvoorbeeld de bekeravonden, verspreid over het seizoen." },
           ].map((k) => (
             <label key={k.id} className="flex min-h-11 items-start gap-3 py-1">
-              <input type="radio" id={k.id} name="speelschema" value={k.waarde} defaultChecked={schema === k.waarde} className="mt-1 size-5 accent-[var(--merk)]" />
+              <input type="radio" id={k.id} name="speelschema" value={k.waarde} defaultChecked={schema === k.waarde} className="mt-1 size-5 accent-nacht" />
               <span>
                 {k.label}
-                <span className="block text-sm text-zinc-500">{k.hulp}</span>
+                <span className="block text-sm text-leisteen">{k.hulp}</span>
               </span>
             </label>
           ))}
         </fieldset>
 
-        <div className="schema-wekelijks flex flex-col gap-3 border-t border-zinc-100 pt-3">
+        <div className="schema-wekelijks flex flex-col gap-3 border-t border-lijn pt-3">
           <form action={wijzigPlanning} className="flex flex-wrap items-end gap-2">
             {velden("begin")}
             <div className="min-w-0 flex-1 sm:max-w-xs">
@@ -67,16 +67,16 @@ export function Speelschema({
             <Knop soort="secundair">Opslaan</Knop>
           </form>
           <div>
-            <h3 className="text-sm font-medium text-zinc-800">Geen wedstrijden op</h3>
-            <p className="text-sm text-zinc-500">Bijvoorbeeld feestdagen of vakanties. Het programma schuift dan een week op.</p>
+            <h3 className="text-sm font-medium text-inkt">Geen wedstrijden op</h3>
+            <p className="text-sm text-leisteen">Bijvoorbeeld feestdagen of vakanties. Het programma schuift dan een week op.</p>
             {planning.zonder.length > 0 && (
-              <ul className="mt-2 divide-y divide-zinc-100 border-y border-zinc-100">
+              <ul className="mt-2 divide-y divide-lijn border-y border-lijn">
                 {planning.zonder.map((d) => (
                   <li key={d} className="flex min-h-11 items-center justify-between gap-3">
                     {datumKop(d)}
                     <form action={wijzigPlanning}>
                       {velden("zonder_weg", { datum: d })}
-                      <button className="min-h-11 px-2 text-sm text-zinc-600 underline">weghalen</button>
+                      <button className="min-h-11 px-2 text-sm text-leisteen underline">weghalen</button>
                     </form>
                   </li>
                 ))}
@@ -92,18 +92,18 @@ export function Speelschema({
               </form>
             </Toevoegen>
             {overslaan.length > 0 && (
-              <p className="mt-2 text-sm text-zinc-500">Speeldagen van toernooien worden vanzelf overgeslagen: {overslaan.map((d) => datumTekst(d)).join(", ")}.</p>
+              <p className="mt-2 text-sm text-leisteen">Speeldagen van toernooien worden vanzelf overgeslagen: {overslaan.map((d) => datumTekst(d)).join(", ")}.</p>
             )}
           </div>
         </div>
 
-        <div className="schema-data flex flex-col gap-3 border-t border-zinc-100 pt-3">
+        <div className="schema-data flex flex-col gap-3 border-t border-lijn pt-3">
           <div>
-            <h3 className="text-sm font-medium text-zinc-800">Speeldagen</h3>
+            <h3 className="text-sm font-medium text-inkt">Speeldagen</h3>
             {planning.datums.length === 0 ? (
-              <p className="text-sm text-zinc-500">Nog geen speeldagen. Voeg ze hieronder toe.</p>
+              <p className="text-sm text-leisteen">Nog geen speeldagen. Voeg ze hieronder toe.</p>
             ) : (
-              <ul className="mt-2 divide-y divide-zinc-100 border-y border-zinc-100">
+              <ul className="mt-2 divide-y divide-lijn border-y border-lijn">
                 {planning.datums.map((d) => {
                   const info = dagInfo.get(d);
                   return (
@@ -120,7 +120,7 @@ export function Speelschema({
                       </span>
                       <form action={wijzigPlanning}>
                         {velden("dag_weg", { datum: d })}
-                        <button className="min-h-11 px-2 text-sm text-zinc-600 underline">weghalen</button>
+                        <button className="min-h-11 px-2 text-sm text-leisteen underline">weghalen</button>
                       </form>
                     </li>
                   );
@@ -138,13 +138,13 @@ export function Speelschema({
             </Toevoegen>
           </div>
           {toernooi && (
-            <form action={wijzigPlanning} className="flex flex-wrap items-center gap-x-3 border-t border-zinc-100 pt-3">
+            <form action={wijzigPlanning} className="flex flex-wrap items-center gap-x-3 border-t border-lijn pt-3">
               {velden("geen_competitie")}
               <label className="flex min-h-11 flex-1 items-start gap-3 py-1">
-                <input type="checkbox" name="geen_competitie" defaultChecked={planning.geen_competitie} className="mt-1 size-5 accent-[var(--merk)]" />
+                <input type="checkbox" name="geen_competitie" defaultChecked={planning.geen_competitie} className="mt-1 size-5 accent-nacht" />
                 <span>
                   Geen competitie op deze speeldagen
-                  <span className="block text-sm text-zinc-500">
+                  <span className="block text-sm text-leisteen">
                     De competitie slaat deze dagen over. Zet uit als het toernooi naast de competitie speelt, op vrije tijdslots.
                   </span>
                 </span>
