@@ -73,6 +73,13 @@ describe("ruilen met een andere speelronde", () => {
     expect(ruilOpties(rondes[0], rondes).map((x) => x.id)).toEqual(["3"]);
   });
 
+  it("geen ruil met een wedstrijd van twee andere teams, ook als dat zou mogen", () => {
+    // I–J (avond 2) zou met A–B kunnen ruilen (I, J vrij op avond 1; A, B vrij op avond 2), maar het is een ander duo.
+    const meer = [w("1", "2027-01-08", "19:00:00", "v1", "A", "B"), w("5", "2027-01-15", "19:00:00", "v1", "I", "J")];
+    expect(controleerVerplaatsing(meer[0], { datum: "2027-01-15", starttijd: "19:00", veldId: "v1" }, meer)).toMatchObject({ ok: true });
+    expect(ruilOpties(meer[0], meer)).toEqual([]);
+  });
+
   it("met de andere wedstrijd tussen dezelfde teams kan het altijd", () => {
     expect(ruilOpties(rondes[1], rondes).map((x) => x.id)).toEqual(["4"]);
   });

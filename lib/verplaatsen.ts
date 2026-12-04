@@ -64,13 +64,15 @@ export function controleerVerplaatsing(
 }
 
 /**
- * Wedstrijden op andere dagen waarmee `w` kan ruilen. Als bijna iedereen elke speeldag speelt,
- * zijn dat vooral wedstrijden van een van de twee teams waarvan de tegenstander op de dag van
- * `w` vrij is (A–B ruilt met A–C als B op de andere dag en C op de eerste dag vrij is).
+ * Wedstrijden op andere dagen waarmee `w` (A–B) kan ruilen. Alleen wedstrijden waarin A of B ook
+ * speelt (A–C, of de andere A–B): dan verhuist er geen ander duo mee. A–B ↔ A–C mag als B op de
+ * andere dag en C op de dag van A–B vrij is.
  */
 export function ruilOpties(w: PlanWedstrijd, alle: PlanWedstrijd[]): PlanWedstrijd[] {
+  const eigen = [w.thuis_team_id, w.uit_team_id].filter(Boolean);
   return alle
     .filter((x) => x.id !== w.id && x.datum && x.datum !== w.datum && x.starttijd && x.veld_id)
+    .filter((x) => eigen.some((t) => t === x.thuis_team_id || t === x.uit_team_id))
     .filter((x) => {
       const u = controleerVerplaatsing(w, { datum: x.datum!, starttijd: tijd(x.starttijd)!, veldId: x.veld_id! }, alle);
       return u.ok && u.ruilMet?.id === x.id;
