@@ -156,5 +156,13 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
     over, supercup niet, conflicten getoond); loting plant meteen in, "Inplannen" met dezelfde
     paringen, publiceren pas met datums; slepen weg, verplaatsen in twee stappen (zelfde dag →
     andere datum), "Speeldag verplaatsen". e2e opnieuw (WAC-stand gelijk), screenshots 01–21 vervangen.
-- [ ] **Chokepoint 5: UX-akkoord van Bart op de toernooiconfiguratie** (nieuwe screenshots) ← WACHT OP BART
-- [ ] Daarna: stop voor de demo aan externe organisatoren.
+- [x] Ronde 5 (2026-12-04): ruilen met alle toegestane wedstrijden + schakelaars (deze teams, klasse,
+    tijd, veld); knoppen/keuzes nooit verbergen maar uitschakelen met reden (regel in CLAUDE.md).
+- [x] **Chokepoint 5: UX-akkoord van Bart op de toernooiconfiguratie** — akkoord gegeven op 2026-12-04
+    (screenshots `docs/screenshots/fase-3/`, commit f60f842).
+- [ ] **STOP: demo aan externe organisatoren** (zie Fasering). Fase 4 pas starten na de demo en op verzoek van Bart.
+- Open punten voor later:
+  - Knockout: "Vrije plekken" bij verplaatsen bieden ook dagen vóór de vorige ronde aan (nog niet beperkt).
+  - `npm run types` hangt nog (enum `concept` handmatig toegevoegd in database.types.ts).
+  - Barts eigen doorloop van Fase 2 staat nog open.
+  - CLAUDE.md is ~355 regels (richtlijn ~300): eventueel functionele specificatie naar docs/ verplaatsen.
