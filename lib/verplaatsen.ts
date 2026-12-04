@@ -1,6 +1,7 @@
 // Een wedstrijd naar een ander tijdslot verplaatsen. Staat daar al een wedstrijd, dan ruilen
 // de twee van plek. Niet toegestaan: een team dat daardoor twee keer op één dag speelt, of
-// een plek waar al gespeeld is. Puur, zodat het beheer (slepen) en de server hetzelfde controleren.
+// een plek waar al gespeeld is, of bij een knockout een wedstrijd die niet meer tussen de vorige
+// en de volgende ronde valt. Puur, zodat het beheer en de server hetzelfde controleren.
 
 export interface PlanWedstrijd {
   id: string;
@@ -10,6 +11,9 @@ export interface PlanWedstrijd {
   thuis_team_id: string | null;
   uit_team_id: string | null;
   status: string;
+  /** Knockout: schema en ronde (1 = eerste ronde). */
+  bracket_id?: string | null;
+  ronde?: number | null;
 }
 
 export interface Doel {
@@ -20,6 +24,36 @@ export interface Doel {
 
 const VERPLAATSBAAR = ["concept", "gepland", "uitgesteld"];
 const tijd = (t: string | null) => t?.slice(0, 5) ?? null;
+
+/**
+ * Knockout: een wedstrijd moet na alle wedstrijden van de vorige ronde en vóór alle wedstrijden
+ * van de volgende ronde (in hetzelfde schema) blijven. `alle` is de situatie ná de verplaatsing.
+ * Geeft de reden als het niet klopt, anders null. Zonder tijd telt een eerdere ronde als laat op
+ * de dag en een latere ronde als vroeg.
+ */
+export function rondeVolgorde(x: PlanWedstrijd, alle: PlanWedstrijd[]): string | null {
+  if (!x.bracket_id || !x.ronde || !x.datum) return null;
+  const hier = `${x.datum} ${tijd(x.starttijd) ?? "12:00"}`;
+  const schema = alle.filter((y) => y.id !== x.id && y.bracket_id === x.bracket_id && y.datum);
+  if (schema.some((y) => y.ronde === x.ronde! - 1 && `${y.datum} ${tijd(y.starttijd) ?? "99:99"}` >= hier)) {
+    return "Een knockoutwedstrijd moet na alle wedstrijden van de vorige ronde.";
+  }
+  if (schema.some((y) => y.ronde === x.ronde! + 1 && `${y.datum} ${tijd(y.starttijd) ?? "00:00"}` <= hier)) {
+    return "Een knockoutwedstrijd moet vóór alle wedstrijden van de volgende ronde.";
+  }
+  return null;
+}
+
+/** Alle wedstrijden zoals ze staan als `w` naar `doel` gaat (en `ruilMet` naar de plek van `w`). */
+function naVerplaatsing(w: PlanWedstrijd, doel: Doel, ruilMet: PlanWedstrijd | null, alle: PlanWedstrijd[]): PlanWedstrijd[] {
+  return alle.map((x) =>
+    x.id === w.id
+      ? { ...x, datum: doel.datum, starttijd: doel.starttijd, veld_id: doel.veldId }
+      : x.id === ruilMet?.id
+        ? { ...x, datum: w.datum, starttijd: w.starttijd, veld_id: w.veld_id }
+        : x,
+  );
+}
 
 export type Verplaatsing = { ok: true; ruilMet: PlanWedstrijd | null } | { ok: false; reden: string };
 
@@ -58,6 +92,15 @@ export function controleerVerplaatsing(
     if (ruilMet) {
       const u = dubbel(ruilMet, w.datum);
       if (u) return { ok: false, reden: `Ruilen kan niet: ${naam(u)} speelt op de oude dag al.` };
+    }
+  }
+  // Knockout: de volgorde van de rondes blijft kloppen (voor beide wedstrijden bij een ruil).
+  if (w.bracket_id || ruilMet?.bracket_id) {
+    const na = naVerplaatsing(w, doel, ruilMet, alle);
+    for (const id of [w.id, ruilMet?.id]) {
+      const x = id && na.find((y) => y.id === id);
+      const reden = x ? rondeVolgorde(x, na) : null;
+      if (reden) return { ok: false, reden };
     }
   }
   return { ok: true, ruilMet };
@@ -116,7 +159,10 @@ export function vrijePlekken(w: PlanWedstrijd, alle: PlanWedstrijd[], slots: Doe
   const perDag = new Map<string, Doel>();
   for (const s of slots) {
     if (s.datum === w.datum || overslaan.has(s.datum) || speelt.has(s.datum) || perDag.has(s.datum)) continue;
-    if (!bezet.has(`${s.datum}|${s.starttijd}|${s.veldId}`)) perDag.set(s.datum, s);
+    if (bezet.has(`${s.datum}|${s.starttijd}|${s.veldId}`)) continue;
+    // Knockout: alleen tussen de vorige en de volgende ronde.
+    if (w.bracket_id && rondeVolgorde({ ...w, datum: s.datum, starttijd: s.starttijd, veld_id: s.veldId }, alle)) continue;
+    perDag.set(s.datum, s);
   }
   return [...perDag.values()].sort((a, b) => a.datum.localeCompare(b.datum));
 }

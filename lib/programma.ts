@@ -11,7 +11,7 @@ import type { Structuur } from "./sjabloon";
 import { laadStand } from "./stand";
 import { aantal } from "./tekst";
 import { leesRegelset, speelschema, type Planning } from "./regelset";
-import { controleerVerplaatsing, ruilOpties, vrijeDagen, vrijePlekken, type Doel, type PlanWedstrijd } from "./verplaatsen";
+import { controleerVerplaatsing, rondeVolgorde, ruilOpties, vrijeDagen, vrijePlekken, type Doel, type PlanWedstrijd } from "./verplaatsen";
 
 type Client = SupabaseClient<Database>;
 type Resultaat = { fout: string } | { ok: string };
@@ -98,7 +98,7 @@ async function seizoenPlanning(supabase: Client, faseId: string) {
   const onderdeelVan = new Map((onderdelen ?? []).flatMap((o) => o.fase.map((f) => [f.id, o] as const)));
   const { data: gepland } = await supabase
     .from("wedstrijd")
-    .select("id, fase_id, poule_id, status, datum, starttijd, veld_id, thuis_team_id, uit_team_id")
+    .select("id, fase_id, poule_id, bracket_id, ronde, status, datum, starttijd, veld_id, thuis_team_id, uit_team_id")
     .in("fase_id", faseIds)
     .not("datum", "is", null);
   const alle = gepland ?? [];
@@ -553,6 +553,11 @@ export async function verplaatsSpeeldag(supabase: Client, faseId: string, van: s
   if (gepland.some((w) => w.datum === naar)) return { fout: "Op die datum staan al wedstrijden. Kies een vrije dag." };
   const ids = gepland.filter((w) => w.datum === van && (VERPLAATSBAAR as readonly string[]).includes(w.status)).map((w) => w.id);
   if (ids.length === 0) return { fout: "Op deze dag staan geen wedstrijden die nog verplaatst kunnen worden." };
+  // Knockout: ook na het verplaatsen moeten de rondes in de goede volgorde blijven.
+  const verplaatst = new Set(ids);
+  const na = gepland.map((w) => (verplaatst.has(w.id) ? { ...w, datum: naar } : w));
+  const fout = na.filter((w) => verplaatst.has(w.id)).map((w) => rondeVolgorde(w, na)).find(Boolean);
+  if (fout) return { fout: `Dat kan niet: ${fout.charAt(0).toLowerCase()}${fout.slice(1)}` };
   const { error } = await supabase.from("wedstrijd").update({ datum: naar }).in("id", ids);
   if (error) return { fout: foutmelding(error) };
   const { error: status } = await supabase.from("wedstrijd").update({ status: "gepland" }).in("id", ids).eq("status", "uitgesteld");

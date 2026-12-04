@@ -26,6 +26,7 @@ export type Database = {
           record_id: string
           tabel: string
         }
+        ComputedFields: never
         Insert: {
           actie: string
           door?: string | null
@@ -66,6 +67,7 @@ export type Database = {
           naam: string
           organisatie_id: string
         }
+        ComputedFields: never
         Insert: {
           fase_id: string
           id?: string
@@ -107,6 +109,7 @@ export type Database = {
           positie_van: number
           van_fase_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           naar_bracket_id?: string | null
@@ -162,16 +165,17 @@ export type Database = {
           onderdeel_id: string
           organisatie_id: string
           ranglijst: Database["public"]["Enums"]["fase_ranglijst"]
-          regelset: Json
+          regelset: NonNullable<Json>
           type: Database["public"]["Enums"]["fase_type"]
           volgorde: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           onderdeel_id: string
           organisatie_id: string
           ranglijst?: Database["public"]["Enums"]["fase_ranglijst"]
-          regelset?: Json
+          regelset?: NonNullable<Json>
           type: Database["public"]["Enums"]["fase_type"]
           volgorde?: number
         }
@@ -180,7 +184,7 @@ export type Database = {
           onderdeel_id?: string
           organisatie_id?: string
           ranglijst?: Database["public"]["Enums"]["fase_ranglijst"]
-          regelset?: Json
+          regelset?: NonNullable<Json>
           type?: Database["public"]["Enums"]["fase_type"]
           volgorde?: number
         }
@@ -211,6 +215,7 @@ export type Database = {
           uitslag: string | null
           winnaar_team_naam: string
         }
+        ComputedFields: never
         Insert: {
           beker_naam: string
           finalist_team_naam?: string | null
@@ -255,6 +260,7 @@ export type Database = {
           team_naam: string
           verloren: number | null
         }
+        ComputedFields: never
         Insert: {
           doelpunten_tegen?: number | null
           doelpunten_voor?: number | null
@@ -305,6 +311,7 @@ export type Database = {
           speler_naam: string
           team_naam: string | null
         }
+        ComputedFields: never
         Insert: {
           doelpunten: number
           id?: string
@@ -340,6 +347,7 @@ export type Database = {
           poule_id: string
           team_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           organisatie_id: string
@@ -383,6 +391,7 @@ export type Database = {
           organisatie_id: string
           plaats: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           naam: string
@@ -413,6 +422,7 @@ export type Database = {
           organisatie_id: string
           titel: string
         }
+        ComputedFields: never
         Insert: {
           datum?: string
           id?: string
@@ -446,6 +456,7 @@ export type Database = {
           volgorde: number
           vorm: Database["public"]["Enums"]["onderdeel_vorm"]
         }
+        ComputedFields: never
         Insert: {
           id?: string
           naam: string
@@ -483,7 +494,7 @@ export type Database = {
         Row: {
           aangemaakt_op: string
           id: string
-          instellingen: Json
+          instellingen: NonNullable<Json>
           kleur_primair: string | null
           kleur_secundair: string | null
           logo_url: string | null
@@ -491,10 +502,11 @@ export type Database = {
           slug: string
           sportprofiel: string
         }
+        ComputedFields: never
         Insert: {
           aangemaakt_op?: string
           id?: string
-          instellingen?: Json
+          instellingen?: NonNullable<Json>
           kleur_primair?: string | null
           kleur_secundair?: string | null
           logo_url?: string | null
@@ -505,7 +517,7 @@ export type Database = {
         Update: {
           aangemaakt_op?: string
           id?: string
-          instellingen?: Json
+          instellingen?: NonNullable<Json>
           kleur_primair?: string | null
           kleur_secundair?: string | null
           logo_url?: string | null
@@ -522,6 +534,7 @@ export type Database = {
           rol: Database["public"]["Enums"]["lid_rol"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           organisatie_id: string
@@ -548,6 +561,7 @@ export type Database = {
         Row: {
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           user_id: string
         }
@@ -564,6 +578,7 @@ export type Database = {
           organisatie_id: string
           volgorde: number
         }
+        ComputedFields: never
         Insert: {
           fase_id: string
           id?: string
@@ -604,6 +619,7 @@ export type Database = {
           punten: number
           reden: string
         }
+        ComputedFields: never
         Insert: {
           aangemaakt_op?: string
           id?: string
@@ -648,6 +664,7 @@ export type Database = {
           van: string | null
           wedstrijden: number | null
         }
+        ComputedFields: never
         Insert: {
           aangemaakt_op?: string
           id?: string
@@ -694,6 +711,7 @@ export type Database = {
           startdatum: string | null
           status: Database["public"]["Enums"]["seizoen_status"]
         }
+        ComputedFields: never
         Insert: {
           einddatum?: string | null
           id?: string
@@ -728,6 +746,7 @@ export type Database = {
           speler_id: string
           team_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           organisatie_id: string
@@ -783,6 +802,7 @@ export type Database = {
           velden: string[]
           weekdag: number | null
         }
+        ComputedFields: never
         Insert: {
           datum?: string | null
           id?: string
@@ -827,6 +847,7 @@ export type Database = {
           rugnummer: number | null
           verborgen: boolean
         }
+        ComputedFields: never
         Insert: {
           foto_toestemming?: boolean
           id?: string
@@ -861,6 +882,7 @@ export type Database = {
           naam: string
           organisatie_id: string
         }
+        ComputedFields: never
         Insert: {
           foto_toestemming?: boolean
           foto_url?: string | null
@@ -893,6 +915,7 @@ export type Database = {
           organisatie_id: string
           volgorde: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           locatie_id: string
@@ -945,6 +968,7 @@ export type Database = {
             | null
           winnaar_naar_wedstrijd_id: string | null
         }
+        ComputedFields: never
         Insert: {
           bracket_id?: string | null
           datum?: string | null
@@ -1055,6 +1079,7 @@ export type Database = {
           type: Database["public"]["Enums"]["wedstrijd_event_type"]
           wedstrijd_id: string
         }
+        ComputedFields: never
         Insert: {
           aangemaakt_op?: string
           id?: string
@@ -1113,6 +1138,7 @@ export type Database = {
           token: string
           wedstrijd_id: string
         }
+        ComputedFields: never
         Insert: {
           aangemaakt_op?: string
           organisatie_id: string
@@ -1152,6 +1178,7 @@ export type Database = {
           wedstrijd_id: string
           winnaar_na_strafschoppen_team_id: string | null
         }
+        ComputedFields: never
         Insert: {
           handmatig?: boolean
           organisatie_id: string
@@ -1214,7 +1241,14 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_platform_beheerder: { Args: never; Returns: boolean }
+      is_platform_beheerder: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      knockout_doorstroom: {
+        Args: { p_wedstrijd_id: string }
+        Returns: undefined
+      }
       maak_seizoen: {
         Args: {
           p_einddatum?: string
@@ -1227,11 +1261,12 @@ export type Database = {
         }
         Returns: string
       }
-      standaard_regelset: { Args: never; Returns: Json }
+      standaard_regelset: { Args: Record<PropertyKey, never>; Returns: Json }
       wedstrijd_uitslag_herbereken: {
         Args: { p_wedstrijd_id: string }
         Returns: undefined
       }
+      wedstrijd_winnaar: { Args: { p_wedstrijd_id: string }; Returns: string }
     }
     Enums: {
       fase_ranglijst: "per_poule" | "totaal"

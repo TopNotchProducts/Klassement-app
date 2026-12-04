@@ -26,3 +26,4 @@ Kort: wat er besloten is, waarom, en wanneer. Het volledige plan staat in het Cl
 | 2026-11-20 | De platformbeheerder in een eigen tabel; telt in `is_lid()` als lid van elke organisatie | Support en "alles inzien" zonder lidmaatschap per organisatie |
 | 2026-11-20 | Conceptseizoenen voorlopig publiek leesbaar | Geen gevoelige data; het publiceren van het programma volgt in Fase 3 |
 | 2026-11-20 | Een scheidsrechter wijzigt van een wedstrijd alleen de status (gepland/bezig/bevestigd); alleen de beheerder voert een handmatige uitslag in of verwijdert een uitslag | Kerngegevens blijven bij het bestuur; afgedwongen in triggers |
+| 2026-12-04 | Huisstijl richting A "Ranglijst" (nachtblauw + kalklijn, Barlow Semi Condensed + Inter); de publieke app in clubkleur, het beheer in Klassement-stijl. Details in `docs/huisstijl.md` | Het werkt voor elke sport en botst niet met clubkleuren. Kalklijn is alleen een vlak of staat op donker, want op wit is het onleesbaar (1,3:1). |

@@ -18,6 +18,7 @@ import {
 } from "@/lib/programma";
 import { leesRegelset, regelsetSchema, TIEBREAKERS, type Tiebreaker } from "@/lib/regelset";
 import { LOTING_MODI, type LotingModus } from "@/lib/loting";
+import { rondeVolgorde } from "@/lib/verplaatsen";
 import { bouwStructuur, SJABLONEN, type Sjabloon } from "@/lib/sjabloon";
 import { controleerWedstrijden, leesWedstrijdenCsv, naamSleutel } from "@/lib/wedstrijdcsv";
 import { aantal } from "@/lib/tekst";
@@ -295,7 +296,7 @@ export async function wijzigWedstrijd(formData: FormData) {
   }
   if (datum) {
     // Nooit twee wedstrijden voor één team op dezelfde dag.
-    const { data: w } = await supabase.from("wedstrijd").select("fase_id, thuis_team_id, uit_team_id").eq("id", id).single();
+    const { data: w } = await supabase.from("wedstrijd").select("fase_id, thuis_team_id, uit_team_id, bracket_id, ronde").eq("id", id).single();
     const teams = [wijziging.thuis_team_id ?? w?.thuis_team_id, wijziging.uit_team_id ?? w?.uit_team_id].filter(Boolean);
     const alle = w ? await seizoenWedstrijden(supabase, w.fase_id) : [];
     const dubbel = alle.find((x) => x.id !== id && x.datum === datum && teams.some((t) => t === x.thuis_team_id || t === x.uit_team_id));
@@ -303,6 +304,13 @@ export async function wijzigWedstrijd(formData: FormData) {
       const t = teams.find((t) => t === dubbel.thuis_team_id || t === dubbel.uit_team_id)!;
       const { data: team } = await supabase.from("team").select("naam").eq("id", t).single();
       terugMet(pad, "fout", `${team?.naam ?? "Een van de teams"} speelt die dag al.`);
+    }
+    // Knockout: na alle wedstrijden van de vorige ronde, vóór die van de volgende.
+    if (w?.bracket_id) {
+      const na = alle.map((x) => (x.id === id ? { ...x, datum, starttijd } : x));
+      const ik = na.find((x) => x.id === id);
+      const reden = ik ? rondeVolgorde(ik, na) : null;
+      if (reden) terugMet(pad, "fout", reden);
     }
   }
   if (datum && starttijd && veld) {

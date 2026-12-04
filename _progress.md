@@ -162,7 +162,7 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
     (screenshots `docs/screenshots/fase-3/`, commit f60f842).
 - [ ] **STOP: demo aan externe organisatoren** (zie Fasering). Fase 4 pas starten na de demo en op verzoek van Bart.
 - Open punten voor later:
-  - Knockout: "Vrije plekken" bij verplaatsen bieden ook dagen vóór de vorige ronde aan (nog niet beperkt).
-  - `npm run types` hangt nog (enum `concept` handmatig toegevoegd in database.types.ts).
+  - [x] Knockout verplaatsen alleen tussen vorige en volgende ronde (2026-12-04).
+  - [x] `npm run types` hing op een bevestigingsvraag van de Supabase CLI; opgelost met `--yes`, types opnieuw gegenereerd.
   - Barts eigen doorloop van Fase 2 staat nog open.
   - CLAUDE.md is ~355 regels (richtlijn ~300): eventueel functionele specificatie naar docs/ verplaatsen.

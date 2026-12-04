@@ -71,7 +71,8 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
   gaat productie alleen via een chokepoint.
 - Tests (Vitest) draaien tegen dev, met eigen testorganisaties (slug-prefix `test-`). Ze
   ruimen hun eigen data op en raken nooit andere organisaties.
-- Na elke migratie: `npm run types` (genereert `lib/supabase/database.types.ts`).
+- Na elke migratie: `npm run types` (genereert `lib/supabase/database.types.ts`; met `--yes`,
+  anders wacht de Supabase CLI op een bevestiging omdat dev als "production"-branch geldt).
 - Elke beheer-server-action begint met `beheerActie()`/`vereisBeheerder()` (een action is een
   publiek endpoint). De service role alleen ná die check (accounts, logo-upload).
 
@@ -114,6 +115,16 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
 - Regels gaan in de volgorde deny → ask → allow, en de lijsten uit alle settings-bestanden
   worden samengevoegd. Een allow in `settings.local.json` overschrijft dus nooit een ask hier.
 
+### Huisstijl
+- **Bron van waarheid: `docs/huisstijl.md`.** Daarin staan de kleurtokens, de typografie, de
+  logo-bestanden (`docs/huisstijl/`) en de regels voor de clubkleur. Lees het vóór elk UI-werk.
+- De publieke app is van de club (clubkleur). Het beheer en het platformbeheer zijn van
+  Klassement (nachtblauw + kalklijn).
+- **Fonts:** Barlow Semi Condensed (koppen en cijfers) + Inter. Cijfers in standen en scores
+  altijd met `tabular-nums`.
+- **Kleuren alleen via CSS-variabelen of Tailwind-theme-tokens** (`--k-*`, `--club-*`), nooit
+  losse hexwaarden in componenten.
+
 ### Conventies
 - **Taal:** het domein in het Nederlands (tabellen, kolommen, routes, UI). Code-identifiers
   mogen Engels zijn waar dat idiomatisch is (React, hooks).
@@ -148,7 +159,7 @@ Leden staan in `organisatie_lid (user_id, organisatie_id, rol)`. Een gebruiker k
 van meerdere organisaties.
 
 ### Datamodel — stamdata
-- `organisatie` (naam, slug, logo_url, kleuren, sportprofiel, instellingen jsonb)
+- `organisatie` (naam, slug, logo_url, kleur_primair, kleur_secundair, sportprofiel, instellingen jsonb)
 - `organisatie_lid`
 - `locatie` (naam, plaats) → `veld` (locatie, naam, volgorde)
 - `speelmoment` (seizoen, weekdag/datum, starttijden[], velden[]): instelbaar door de beheerder
@@ -245,7 +256,8 @@ van meerdere organisaties.
     (een bezet slot betekent ruilen), dan "Naar een andere datum" met alleen wat mag: ruilen
     met een wedstrijd van hetzelfde onderdeel (filters aan/uit: met een van deze teams, zelfde
     klasse, tijd of veld), of een vrije plek op een dag waarop beide teams vrij zijn. Zelf datum en tijd invullen staat dichtgeklapt daaronder. Nooit twee wedstrijden
-    voor één team op één dag. Een hele speeldag verplaatsen kan in één keer, alleen naar een
+    voor één team op één dag. Een knockoutwedstrijd blijft na alle wedstrijden van de vorige
+    ronde en vóór die van de volgende (ook bij ruilen, zelf invullen en een speeldag verplaatsen). Een hele speeldag verplaatsen kan in één keer, alleen naar een
     dag zonder wedstrijden (een ingestelde vrije datum of de eerste speeldag na de laatste ronde).
   - Knockoutrondes inplannen per datum; meerdere rondes op één avond mag (halve finale en
     finale), de latere ronde start na de vorige.
@@ -282,6 +294,8 @@ offline-invoer · eendaagse eventfeatures.
 - Er wordt nooit een geboortedatum opgeslagen.
 - Er is geen WAC-specifieke code of constante. WAC is configuratie (data), geen code.
 - De service role key nooit client-side.
+- **Kalklijn (`#C6F24E`) is nooit tekst- of randkleur op een lichte achtergrond.**
+- **De tekstkleur op een clubkleur wordt altijd berekend** (contrast), nooit hardcoded per club.
 
 ---
 
@@ -294,6 +308,7 @@ Begin elke fase met het lezen van `_progress.md` (idempotentie: wat al af is, sl
 | 1 | Stamdata, fasemodel, `organisatie_lid` + `is_lid()`, RLS, audit-triggers, score-triggers | Isolatietests groen met 2 testorganisaties en alle rollen. Score- en strafschoppen-triggers getest. |
 | 2 | Beheer: organisatie (platformbeheerder), seizoenswizard, locaties/velden/speelmomenten, teams, spelers, CSV-import, huisstijl | Een testorganisatie zet zonder hulp een competitie met 2 klassen op |
 | 3 | Round-robin-generator, handmatige fase met import, ranglijsten en tiebreakers, toernooisjablonen, knockout met bewerkbare boom | **WAC-regressietest groen** (zie hieronder). Daarna stop je voor de demo aan externe organisatoren. |
+| 3b | **Huisstijl doorvoeren** (vóór de demo): tokens uit `docs/huisstijl.md` in `globals.css` en het Tailwind-theme, fonts via `next/font`, logo/favicon/PWA-icoon, de clubkleurfunctie in `lib/` met unit tests, beheer in Klassement-stijl, publieke kant in clubkleur. Vervangt de WAC-stijl en Geist. | Screenshots op 360 px en desktop van beheer en publiek, met een rode, een gele en een witte testclub. UX-akkoord van Bart. |
 | 4 | Scheidsrechter (token en login, live), aanvoerder, alle publieke pagina's | Een wedstrijd invoeren werkt de stand en de bracket direct correct bij. UX-akkoord van Bart. |
 | 5 | WAC-importscript, parallel draaien | Chokepoint. Standen, bekerstand en topscorers zijn exact gelijk aan de oude app. |
 | 6 | Eerste externe klant onboarden | De klant draait zelfstandig |

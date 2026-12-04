@@ -127,3 +127,52 @@ describe("vrije plekken op een andere dag", () => {
     expect(vrijePlekken(programma[0], programma, slots, new Set(["2027-01-22"])).map((s) => s.datum)).toEqual(["2027-01-29"]);
   });
 });
+
+describe("knockout: rondes in de goede volgorde", () => {
+  // Latere rondes hebben nog geen teams (leeg = nog onbekend).
+  const ko = (id: string, datum: string, t: string, ronde: number, thuis: string, uit: string): PlanWedstrijd => ({
+    ...w(id, datum, t, "v1", thuis, uit),
+    thuis_team_id: thuis || null,
+    uit_team_id: uit || null,
+    bracket_id: "b1",
+    ronde,
+  });
+  // Kwartfinales op 2 april (19, 20) en 9 april (19, 20); halve finales 16 april 19 en 20; finale 23 april.
+  const schema = [
+    ko("q1", "2027-04-02", "19:00", 1, "A", "B"),
+    ko("q2", "2027-04-02", "20:00", 1, "C", "D"),
+    ko("q3", "2027-04-09", "19:00", 1, "E", "F"),
+    ko("q4", "2027-04-09", "20:00", 1, "G", "H"),
+    ko("h1", "2027-04-16", "19:00", 2, "", ""),
+    ko("h2", "2027-04-16", "20:00", 2, "", ""),
+    ko("f", "2027-04-23", "19:00", 3, "", ""),
+  ];
+
+  it("een kwartfinale niet na een halve finale; binnen de ronde verplaatsen of ruilen mag", () => {
+    expect(controleerVerplaatsing(schema[0], { datum: "2027-04-16", starttijd: "21:00", veldId: "v1" }, schema)).toEqual({
+      ok: false,
+      reden: "Een knockoutwedstrijd moet vóór alle wedstrijden van de volgende ronde.",
+    });
+    expect(controleerVerplaatsing(schema[0], { datum: "2027-04-09", starttijd: "21:00", veldId: "v1" }, schema)).toMatchObject({ ok: true });
+    // Ruilen met een andere kwartfinale kan.
+    expect(controleerVerplaatsing(schema[0], { datum: "2027-04-09", starttijd: "20:00", veldId: "v1" }, schema)).toMatchObject({ ok: true, ruilMet: { id: "q4" } });
+    // Een halve finale niet vóór de laatste kwartfinale.
+    expect(controleerVerplaatsing(schema[4], { datum: "2027-04-09", starttijd: "19:30", veldId: "v1" }, schema)).toEqual({
+      ok: false,
+      reden: "Een knockoutwedstrijd moet na alle wedstrijden van de vorige ronde.",
+    });
+  });
+
+  it("ruilen tussen rondes op één dag: de halve finale mag niet vóór een kwartfinale komen", () => {
+    const opEenDag = [ko("q1", "2027-04-02", "19:00", 1, "A", "B"), ko("q2", "2027-04-02", "20:00", 1, "C", "D"), ko("h1", "2027-04-02", "21:00", 2, "", "")];
+    expect(controleerVerplaatsing(opEenDag[1], { datum: "2027-04-02", starttijd: "21:00", veldId: "v1" }, opEenDag)).toMatchObject({ ok: false });
+  });
+
+  it("vrije plekken voor een halve finale: alleen tussen de kwartfinales en de finale", () => {
+    const slots = ["2027-04-02", "2027-04-09", "2027-04-16", "2027-04-23", "2027-04-30"].flatMap((datum) =>
+      ["19:00", "20:00", "21:00"].map((starttijd) => ({ datum, starttijd, veldId: "v1" })),
+    );
+    // Na de laatste kwartfinale (9 april 20:00) en vóór de finale (23 april 19:00).
+    expect(vrijePlekken(schema[5], schema, slots)).toEqual([{ datum: "2027-04-09", starttijd: "21:00", veldId: "v1" }]);
+  });
+});
