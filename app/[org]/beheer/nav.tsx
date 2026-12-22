@@ -10,7 +10,7 @@ const ITEMS = [
   ["/spelers", "Spelers"],
   ["/locaties", "Locaties"],
   ["/leden", "Leden"],
-  ["/huisstijl", "Huisstijl"],
+  ["/clubgegevens", "Clubgegevens"],
 ] as const;
 
 export function BeheerNav({ slug }: { slug: string }) {

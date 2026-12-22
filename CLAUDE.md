@@ -74,6 +74,8 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
   ruimen hun eigen data op en raken nooit andere organisaties.
 - Na elke migratie: `npm run types` (genereert `lib/supabase/database.types.ts`; met `--yes`,
   anders wacht de Supabase CLI op een bevestiging omdat dev als "production"-branch geldt).
+- Demo-organisatie `demo` (alleen dev): `npx tsx --env-file=.env.local scripts/seed-demo.ts`
+  (`--opnieuw` bouwt hem opnieuw op).
 - Elke beheer-server-action begint met `beheerActie()`/`vereisBeheerder()` (een action is een
   publiek endpoint). De service role alleen ná die check (accounts, logo-upload).
 

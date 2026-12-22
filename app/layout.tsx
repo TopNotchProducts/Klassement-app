@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Barlow_Semi_Condensed, Inter } from "next/font/google";
-import { KLASSEMENT } from "@/lib/clubkleur";
+import { MERK } from "@/lib/merk";
 import "./globals.css";
 
 // Huisstijl: Inter voor tekst en UI, Barlow Semi Condensed voor koppen en cijfers (docs/huisstijl.md).
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: KLASSEMENT.nacht,
+  themeColor: MERK.nacht,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

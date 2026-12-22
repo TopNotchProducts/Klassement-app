@@ -189,5 +189,12 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
     tests blijven. Nieuwe organisatie zonder kleur. Screenshots `docs/screenshots/fase-4a/` (16, geen overloop),
     script `scratchpad/e2e/fase4a.mjs`. Build/lint/287 tests groen.
 - [x] **UX-akkoord van Bart op 4a** — gegeven op 2026-12-22 (correctie: kleurkiezer weg, uitgevoerd in 4b).
-- [ ] 4b Demo-organisatie (seed-script, alleen klassement-dev)
+- [x] 4b (2026-12-22): correctie 4a: kleurkiezer weg, `beheer/huisstijl` → `beheer/clubgegevens` (naam + logo); clublogo-
+    opruimen raakt alleen `logo-*` (teamlogo's in dezelfde map blijven). Demo: `scripts/seed-demo.ts` (tsx; weigert
+    alles behalve klassement-dev; idempotent, `--opnieuw` bouwt opnieuw op; vaste willekeur). Gebruikt de echte
+    generatoren uit lib/. Inhoud: "Zaalvoetbal Demostad" (`/demo`), 16 fictieve teams met gegenereerde logo's
+    (PNG in `team.foto_url`), 128 spelers, Sporthal Het Middelpunt (2 velden, di 19:00–21:30), competitie 2 klassen
+    heen en terug (112), beker 4 poules → knockout (24 + 7), 87 bevestigd, 1 uitgesteld, kaarten, nieuws, historie.
+    Vandaag (22-12) 8 wedstrijden gepland (om de scheidsrechter te testen). Bart logt in als platformbeheerder.
+    Controleshots `docs/screenshots/fase-4b/`.
 - [ ] 4c Scheidsrechter, aanvoerder, publieke pagina's, teampagina + favoriet, popover → screenshots, STOP

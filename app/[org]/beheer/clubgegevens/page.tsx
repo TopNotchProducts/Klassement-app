@@ -1,29 +1,26 @@
 import Link from "next/link";
 import { vereisBeheerder } from "@/lib/auth";
-import { KLASSEMENT, normaliseer } from "@/lib/clubkleur";
 import { ClubKop, FAVORIET, KNOP, LivePil } from "@/components/club";
-import { ActieVelden, BESTAND, Invoer, Kaart, Knop, Melding, PaginaKop, SchakelaarVeld, Vinkje } from "@/components/ui";
-import { wijzigHuisstijl } from "./acties";
+import { ActieVelden, BESTAND, Invoer, Kaart, Knop, Melding, PaginaKop, Vinkje } from "@/components/ui";
+import { wijzigClubgegevens } from "./acties";
 
 /**
- * Naam, logo en een optionele clubkleur. De app staat in de Klassement-huisstijl (docs/huisstijl.md,
- * model 2): de club is herkenbaar aan logo en naam in de kop. De clubkleur wordt in v1 alleen
- * vastgelegd, niet getoond.
+ * Naam en logo van de club. De app staat in de Klassement-huisstijl (docs/huisstijl.md, model 2):
+ * de club is herkenbaar aan logo en naam in de kop. Geen kleurkiezer.
  */
-export default async function Huisstijl({ params, searchParams }: PageProps<"/[org]/beheer/huisstijl">) {
+export default async function Clubgegevens({ params, searchParams }: PageProps<"/[org]/beheer/clubgegevens">) {
   const { org } = await params;
   const zoek = await searchParams;
   const { organisatie } = await vereisBeheerder(org);
-  const kleur = normaliseer(organisatie.kleur_primair);
 
   return (
     <>
-      <PaginaKop titel="Huisstijl" uitleg="Naam en logo van je club, zoals bezoekers ze bovenaan de publieke app zien." />
+      <PaginaKop titel="Clubgegevens" uitleg="Naam en logo van je club, zoals bezoekers ze bovenaan de publieke app zien." />
       <Melding zoek={zoek} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <Kaart>
-          <form action={wijzigHuisstijl} className="flex flex-col gap-5">
-            <ActieVelden org={org} terug={`/${org}/beheer/huisstijl`} />
+          <form action={wijzigClubgegevens} className="flex flex-col gap-5">
+            <ActieVelden org={org} terug={`/${org}/beheer/clubgegevens`} />
             <Invoer label="Naam" name="naam" defaultValue={organisatie.naam} required hulp="Lange namen lopen in de kop door over maximaal twee regels." />
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-inkt">Logo</span>
@@ -37,32 +34,6 @@ export default async function Huisstijl({ params, searchParams }: PageProps<"/[o
                 beginletters van je clubnaam.
               </span>
               <Vinkje name="logo_weg" label="Logo verwijderen" disabled={!organisatie.logo_url} />
-            </div>
-            <div className="flex flex-col gap-2 rounded-xl border border-lijn p-3">
-              <SchakelaarVeld
-                name="met_kleur"
-                label="Clubkleur vastleggen"
-                defaultChecked={!!kleur}
-                hulp="Optioneel. De app gebruikt de Klassement-kleuren; je clubkleur bewaren we voor later."
-              />
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  name="kleur"
-                  defaultValue={kleur ?? KLASSEMENT.nacht}
-                  aria-label="Clubkleur kiezen"
-                  className="h-11 w-16 shrink-0 cursor-pointer rounded-knop border border-leisteen/40 bg-white p-1"
-                />
-                <input
-                  type="text"
-                  name="kleur_code"
-                  placeholder={kleur ?? "#C8102E"}
-                  aria-label="Clubkleur als kleurcode"
-                  pattern="#?[0-9a-fA-F]{6}"
-                  className="min-h-11 w-full min-w-0 rounded-knop border border-leisteen/40 bg-white px-3 font-mono text-base uppercase text-inkt placeholder:text-leisteen/60"
-                />
-              </div>
-              <span className="text-sm text-leisteen">Kies met de kiezer of typ de kleurcode. Een getypte code gaat voor.</span>
             </div>
             <Knop className="sm:self-start">Opslaan</Knop>
           </form>
