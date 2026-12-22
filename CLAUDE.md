@@ -122,8 +122,9 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
 - Publiek en beheer: overal Klassement-stijl. De publieke kop is nachtblauw, met het
   Klassement-logo klein bovenaan en daaronder het clublogo en de clubnaam. De actieve tab heeft
   een kalklijn-streep.
-- **Geen clubkleur in de UI.** `kleur_primair` blijft een optioneel veld; `lib/clubkleur.ts`
-  blijft bestaan voor een mogelijke latere uitbreiding, maar wordt in de UI niet gebruikt.
+- **Geen clubkleur in de UI en geen kleurkiezer in het beheer.** De kolom `kleur_primair` en
+  `lib/clubkleur.ts` blijven bestaan voor een mogelijke latere uitbreiding, maar worden niet
+  gebruikt (een kiezer waarvan de keuze niets doet, verwart het bestuur).
 - **Fonts:** Barlow Semi Condensed (koppen en cijfers) + Inter. Cijfers in standen en scores
   altijd met `tabular-nums`.
 - **Kleuren alleen via CSS-variabelen of Tailwind-theme-tokens** (`--k-*`), nooit losse
@@ -270,8 +271,8 @@ van meerdere organisaties.
   - Toernooi draaien: doorstroming bevestigen → knockout genereren.
   - **Wedstrijdbeheer:** afgelasten, uitstellen, staken (handmatige uitslag), corrigeren,
     puntenaftrek, schorsing.
-  - Nieuws, historie-import, clubgegevens (naam, logo, optionele clubkleur; maar één kleur, het
-    veld voor een tweede kleur vervalt), CSV-export van alle data.
+  - Nieuws, historie-import, clubgegevens (naam en logo; geen kleurkiezer), CSV-export van alle
+    data.
 - **Scheidsrechter:** live invoer, grote tikvlakken, een eigen weergave zonder navigatie,
   standaard de wedstrijden van vandaag. Klaar in minder dan 2 minuten.
 - **Publiek:**
@@ -330,7 +331,7 @@ Begin elke fase met het lezen van `_progress.md` (idempotentie: wat al af is, sl
 | 3 | Round-robin-generator, handmatige fase met import, ranglijsten en tiebreakers, toernooisjablonen, knockout met bewerkbare boom | **WAC-regressietest groen** (zie hieronder). |
 | 3b | **Huisstijl doorvoeren** (vóór de demo): tokens uit `docs/huisstijl.md` in `globals.css` en het Tailwind-theme, fonts via `next/font`, logo/favicon/PWA-icoon, de clubkleurfunctie in `lib/` met unit tests, beheer in Klassement-stijl, publieke kant in clubkleur. Vervangt de WAC-stijl en Geist. | Afgerond in model "clubkleur" (commit `eb6b1b7`); wordt in 4a omgebouwd. |
 | 4a | **Ombouw huisstijl naar model 2** (eerste stap van Fase 4): publieke kop nachtblauw met Klassement-logo, clublogo en naam; kalklijn-tabstreep; knoppen en klassepillen nachtblauw; geen clubkleur in de UI; veld en vinkje voor de tweede kleur weg uit het beheer; voorbeeld op de huisstijlpagina bijgewerkt; `--club-tint`/`--club-streep` en bijbehorende code opgeruimd (`lib/clubkleur.ts` en de tests blijven) | Screenshots op 360 px van publiek en beheer met een club met logo, een club zonder logo en een lange naam. Build, lint en test groen. |
-| 4b | **Demo-organisatie:** een idempotent seed-script (op `klassement-dev`, nooit op productie) dat de organisatie `demo` aanmaakt met fictieve teams (met logo's), spelers, locatie en velden, een competitie in 2 klassen en een beker, deels gespeeld (uitslagen, doelpunten, kaarten). Alleen fictieve namen, geen echte personen. | Bart kan inloggen als beheerder van `demo` en alles doorklikken |
+| 4b | **Eerst een correctie op 4a:** de clubkleurkiezer (schakelaar, kiezer, kleurcode) verdwijnt uit `beheer/huisstijl` en de bijbehorende action; de pagina heet voortaan "Clubgegevens" (naam + logo). De kolom `kleur_primair` en `lib/clubkleur.ts` blijven ongemoeid, maar worden nergens gelezen of geschreven; ook geen clubkleur in de chip van de beheerkop. **Daarna de demo-organisatie:** een idempotent seed-script (op `klassement-dev`, nooit op productie) dat de organisatie `demo` aanmaakt met fictieve teams (met logo's), spelers, locatie en velden, een competitie in 2 klassen en een beker, deels gespeeld (uitslagen, doelpunten, kaarten). Alleen fictieve namen, geen echte personen. | Bart kan inloggen als beheerder van `demo` en alles doorklikken |
 | 4c | Scheidsrechter (token en login, live), aanvoerder, alle publieke pagina's, teampagina's met favoriet team en de popover bij het 3e bezoek | Een wedstrijd invoeren werkt de stand en de bracket direct correct bij. Favoriet werkt over sessies heen. UX-akkoord van Bart (screenshots 360 px). **Daarna stop je:** Bart test met de demo-organisatie en besluit over de volgende stap en de demo aan externe organisatoren. |
 | 5 | WAC-importscript, parallel draaien | Chokepoint. Standen, bekerstand en topscorers zijn exact gelijk aan de oude app. |
 | 6 | Eerste externe klant onboarden | De klant draait zelfstandig |

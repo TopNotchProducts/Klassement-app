@@ -188,6 +188,6 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
     geleegd); `--club*`-tokens, `ClubKleuren`, `ClubVoet`, `ViaKlassement`, `clubVariabelen` weg; `lib/clubkleur.ts` +
     tests blijven. Nieuwe organisatie zonder kleur. Screenshots `docs/screenshots/fase-4a/` (16, geen overloop),
     script `scratchpad/e2e/fase4a.mjs`. Build/lint/287 tests groen.
-- [ ] **UX-akkoord van Bart op 4a** ← WACHT OP BART (daarna 4b)
+- [x] **UX-akkoord van Bart op 4a** — gegeven op 2026-12-22 (correctie: kleurkiezer weg, uitgevoerd in 4b).
 - [ ] 4b Demo-organisatie (seed-script, alleen klassement-dev)
 - [ ] 4c Scheidsrechter, aanvoerder, publieke pagina's, teampagina + favoriet, popover → screenshots, STOP

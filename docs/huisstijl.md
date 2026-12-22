@@ -8,7 +8,8 @@ Vastgesteld op 2026-12-22: **model 2, "volledig Klassement"** (zie het ontwerpca
   de Klassement-huisstijl.
 - **De club is herkenbaar aan logo en naam**, groot in de kop. Het clublogo brengt de
   clubkleuren vanzelf in beeld.
-- **Geen clubkleur in de UI** (v1). Het veld `kleur_primair` blijft bestaan en is optioneel.
+- **Geen clubkleur in de UI** (v1), en ook **geen kleurkiezer in het beheer**: een keuze die
+  niets doet, verwart het bestuur. De kolom `kleur_primair` blijft in de database staan.
   Mogelijke latere uitbreiding: de actieve klasse-/subtab-pil gevuld in de clubkleur, met de
   tekstkleur berekend (`lib/clubkleur.ts` blijft daarvoor bestaan). **Niet bouwen zonder
   besluit van Bart.**
