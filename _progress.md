@@ -181,6 +181,13 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
 
 
 ## Fase 4 — gestart 2026-12-22 (volgorde 4a → 4b → 4c)
-- [ ] 4a Ombouw huisstijl naar model 2 → screenshots 360 px, WACHT OP AKKOORD vóór 4b
+- [x] 4a Ombouw huisstijl naar model 2 (2026-12-22): publieke kop nachtblauw (klein Klassement-merk, clublogo of
+    initialen in nachtblauw-2, naam max. 2 regels, seizoen), tabs wit/70 % met kalklijn-streep 3 px; primaire knop
+    nachtblauw met wit; `Pillen` (actief nachtblauw); favoriet = kalk-tint + nachtblauwe streep; beheerchip met logo/
+    initialen; huisstijlpagina: naam, logo, optionele clubkleur (schakelaar), tweede kleur weg (wordt bij opslaan
+    geleegd); `--club*`-tokens, `ClubKleuren`, `ClubVoet`, `ViaKlassement`, `clubVariabelen` weg; `lib/clubkleur.ts` +
+    tests blijven. Nieuwe organisatie zonder kleur. Screenshots `docs/screenshots/fase-4a/` (16, geen overloop),
+    script `scratchpad/e2e/fase4a.mjs`. Build/lint/287 tests groen.
+- [ ] **UX-akkoord van Bart op 4a** ← WACHT OP BART (daarna 4b)
 - [ ] 4b Demo-organisatie (seed-script, alleen klassement-dev)
 - [ ] 4c Scheidsrechter, aanvoerder, publieke pagina's, teampagina + favoriet, popover → screenshots, STOP

@@ -1,4 +1,6 @@
-// Clubkleur (white label): welke kleur de kop en knoppen van de publieke app krijgen, welke
+// Clubkleur. NIET IN GEBRUIK in de UI (huisstijl model 2, docs/huisstijl.md): bewaard voor een
+// mogelijke latere uitbreiding (actieve klassepil in clubkleur), alleen na besluit van Bart.
+// Oorspronkelijk: welke kleur de kop en knoppen van de publieke app krijgen, welke
 // tekstkleur daarop het best leesbaar is, en de tint voor de eigen-teamrij. Eén plek, zodat
 // het overal hetzelfde berekend wordt (zie docs/huisstijl.md). Tekstkleur wordt nooit per club
 // vastgelegd maar altijd berekend (WCAG-luminantie).
@@ -79,14 +81,4 @@ export function clubThema(primair: string | null | undefined, secundair?: string
   // tint; is hij (bijna) wit, dan de tint van de kleur die de kop krijgt.
   const tint = !teLicht ? mengMetWit(hoofd, 0.12) : luminantie(hoofd) < 0.95 ? hoofd : mengMetWit(kleur, 0.12);
   return { kleur, tekst: tekstOp(kleur), tint, streep: kleur, teLicht };
-}
-
-/** De CSS-variabelen voor een club (op een wrapper-element zetten). */
-export function clubVariabelen(thema: ClubThema): Record<string, string> {
-  return {
-    "--club": thema.kleur,
-    "--club-tekst": thema.tekst,
-    "--club-tint": thema.tint,
-    "--club-streep": thema.streep,
-  };
 }

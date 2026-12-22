@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { datumKop } from "@/lib/fase";
 import { eerste, laadStand } from "@/lib/stand";
 import { createClient } from "@/lib/supabase/server";
-import { ClubKop, LivePil } from "@/components/club";
+import { ClubKop, FAVORIET, FAVORIET_STREEP, KNOP, LivePil } from "@/components/club";
 
 /**
  * Startpagina van een club (publiek, zonder login): het programma van de eerstvolgende speeldag
@@ -64,7 +64,7 @@ export default async function ClubStart({ params, searchParams }: PageProps<"/[o
 
   return (
     <>
-      <ClubKop naam={organisatie.naam} logo={organisatie.logo_url} ondertitel={seizoen?.naam} tabs={tabs} />
+      <ClubKop naam={organisatie.naam} logo={organisatie.logo_url} ondertitel={seizoen?.naam} tabs={tabs} href={basis} />
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-5">
         <form method="get" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="tab" value={tab} />
@@ -83,7 +83,7 @@ export default async function ClubStart({ params, searchParams }: PageProps<"/[o
               ))}
             </select>
           </label>
-          <button className="inline-flex min-h-11 items-center justify-center rounded-knop bg-club px-4 font-semibold text-club-tekst hover:brightness-95">
+          <button className={KNOP}>
             Tonen
           </button>
         </form>
@@ -144,7 +144,7 @@ async function Programma({
                 return (
                   <li
                     key={w.id}
-                    className={`flex min-h-12 items-center gap-3 py-2 ${eigen ? "-mx-2 border-l-[3px] border-club-streep bg-club-tint px-2" : ""}`}
+                    className={`flex min-h-12 items-center gap-3 py-2 ${eigen ? `-mx-2 px-2 ${FAVORIET}` : ""}`}
                   >
                     <span className="w-12 shrink-0 text-sm text-leisteen tabular-nums">{w.starttijd?.slice(0, 5)}</span>
                     <span className="min-w-0 flex-1">
@@ -201,8 +201,8 @@ async function Standen({
                 {g.regels.map((r) => {
                   const eigen = r.teamId === mijnTeam;
                   return (
-                    <tr key={r.teamId} className={`border-t border-lijn ${eigen ? "bg-club-tint" : ""}`}>
-                      <td className={`py-2 pl-1 text-leisteen ${eigen ? "border-l-[3px] border-club-streep" : ""}`}>{r.positie}</td>
+                    <tr key={r.teamId} className={`border-t border-lijn ${eigen ? "bg-kalk-tint" : ""}`}>
+                      <td className={`py-2 pl-1 text-leisteen ${eigen ? FAVORIET_STREEP : ""}`}>{r.positie}</td>
                       <td className={`py-2 ${eigen ? "font-semibold" : ""}`}>{r.naam}</td>
                       <td className="py-2 text-right">{r.gespeeld}</td>
                       <td className="py-2 text-right">{r.saldo > 0 ? `+${r.saldo}` : r.saldo}</td>

@@ -1,17 +1,18 @@
-// De publieke app is van de club (docs/huisstijl.md): kop, hoofdknop en actieve tab in de
-// clubkleur, met de tekstkleur automatisch berekend (lib/clubkleur.ts). Klassement zit in de
-// details: de LIVE-pil en "via klassement" onderaan.
+// Bouwstenen van de publieke app (docs/huisstijl.md, model 2 "volledig Klassement"): een
+// nachtblauwe kop met klein het Klassement-logo, daaronder het clublogo en de clubnaam. Geen
+// clubkleur in de UI; de club is herkenbaar aan logo en naam.
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
-import { clubVariabelen, type ClubThema } from "@/lib/clubkleur";
-import { ViaKlassement } from "./merk";
+import { Beeldmerk, ClubLogo } from "./merk";
 
-/** Zet de clubkleuren als CSS-variabelen (--club, --club-tekst, --club-tint, --club-streep). */
-export function ClubKleuren({ thema, children, className = "" }: { thema: ClubThema; children: ReactNode; className?: string }) {
+export type Tab = { label: string; href: string; actief: boolean };
+
+/** Klein Klassement-merk bovenaan de publieke kop (ongeveer 16 px). */
+function MiniMerk() {
   return (
-    <div style={clubVariabelen(thema) as CSSProperties} className={className}>
-      {children}
-    </div>
+    <Link href="/" aria-label="Klassement, start" className="inline-flex min-h-8 items-center gap-1.5 text-white/90 hover:text-white">
+      <Beeldmerk variant="op-donker" className="size-4" />
+      <span className="font-kop text-sm font-bold leading-none tracking-tight">klassement</span>
+    </Link>
   );
 }
 
@@ -20,45 +21,82 @@ export function ClubKop({
   logo,
   ondertitel,
   tabs = [],
+  href,
 }: {
   naam: string;
   logo: string | null;
-  ondertitel?: string;
-  tabs?: { label: string; href: string; actief: boolean }[];
+  ondertitel?: string | null;
+  tabs?: Tab[];
+  /** Klik op logo en naam: naar de startpagina van de club. */
+  href?: string;
 }) {
+  const club = (
+    <>
+      <ClubLogo naam={naam} logo={logo} />
+      <span className="min-w-0">
+        <span className="line-clamp-2 text-base font-bold leading-snug break-words">{naam}</span>
+        {ondertitel && <span className="block truncate text-xs text-white/75">{ondertitel}</span>}
+      </span>
+    </>
+  );
   return (
-    <header className="bg-club text-club-tekst">
-      <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 pt-4 pb-3">
-        {logo && (
-          // eslint-disable-next-line @next/next/no-img-element -- logo uit Supabase Storage, wisselend formaat
-          <img src={logo} alt="" className="size-12 shrink-0 rounded-xl bg-white object-contain p-1" />
+    <header className="bg-nacht text-white">
+      <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-3">
+        <MiniMerk />
+        {href ? (
+          <Link href={href} className="mt-1 flex min-h-11 items-center gap-3">
+            {club}
+          </Link>
+        ) : (
+          <div className="mt-1 flex min-h-11 items-center gap-3">{club}</div>
         )}
-        <div className="min-w-0">
-          <p className="truncate font-kop text-2xl font-bold leading-tight">{naam}</p>
-          {ondertitel && <p className="truncate text-sm opacity-80">{ondertitel}</p>}
-        </div>
       </div>
-      {tabs.length > 0 && (
-        <nav aria-label="Onderdelen" className="mx-auto flex w-full max-w-3xl gap-1 overflow-x-auto px-2">
-          {tabs.map((t) => (
-            <Link
-              key={t.href}
-              href={t.href}
-              aria-current={t.actief ? "page" : undefined}
-              className={`inline-flex min-h-11 shrink-0 items-center border-b-4 px-3 font-medium ${
-                t.actief ? "border-club-tekst" : "border-transparent opacity-75 hover:opacity-100"
-              }`}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </nav>
-      )}
+      {tabs.length > 0 && <KopTabs tabs={tabs} />}
     </header>
   );
 }
 
-/** LIVE: altijd Klassement (nachtblauw-2 vlak, kalklijn-stip en -tekst), ongeacht de clubkleur. */
+/** Tabs in de nachtblauwe kop: wit, inactief op 70 %, actief vet met een kalklijn-streep van 3 px. */
+export function KopTabs({ tabs, label = "Onderdelen" }: { tabs: Tab[]; label?: string }) {
+  return (
+    <nav aria-label={label} className="mx-auto flex w-full max-w-3xl gap-1 overflow-x-auto px-2">
+      {tabs.map((t) => (
+        <Link
+          key={t.href}
+          href={t.href}
+          aria-current={t.actief ? "page" : undefined}
+          className={`inline-flex min-h-11 shrink-0 items-center border-b-[3px] px-3 text-sm ${
+            t.actief ? "border-kalk font-bold text-white" : "border-transparent font-medium text-white/70 hover:text-white"
+          }`}
+        >
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Klasse- en filterpillen onder de kop: actief nachtblauw met wit, inactief met een rand in lijn. */
+export function Pillen({ items, label }: { items: Tab[]; label: string }) {
+  return (
+    <nav aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      {items.map((p) => (
+        <Link
+          key={p.href}
+          href={p.href}
+          aria-current={p.actief ? "page" : undefined}
+          className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
+            p.actief ? "bg-nacht text-white" : "border border-lijn bg-white text-leisteen hover:border-leisteen/40"
+          }`}
+        >
+          {p.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** LIVE: nachtblauw-2 vlak, kalklijn-stip en -tekst. */
 export function LivePil() {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-nacht-2 px-2 py-0.5 text-xs font-bold tracking-wide text-kalk">
@@ -68,13 +106,10 @@ export function LivePil() {
   );
 }
 
-export function ClubVoet() {
-  return (
-    <footer className="mx-auto flex w-full max-w-3xl justify-center px-4 py-6">
-      <ViaKlassement />
-    </footer>
-  );
-}
+/** Markering van het favoriete team: kalklijn-tint met een nachtblauwe streep van 3 px links. */
+export const FAVORIET = "bg-kalk-tint shadow-[inset_3px_0_0_var(--k-nacht)]";
+/** Alleen de streep (voor de eerste cel van een tabelrij; de tint komt op de rij). */
+export const FAVORIET_STREEP = "shadow-[inset_3px_0_0_var(--k-nacht)]";
 
-/** Hoofdknop in de clubkleur (publiek), met de berekende tekstkleur. */
-export const CLUB_KNOP = "inline-flex min-h-11 items-center justify-center rounded-knop bg-club px-4 font-semibold text-club-tekst hover:brightness-95";
+/** Hoofdknop op licht in de publieke app: nachtblauw met witte tekst. */
+export const KNOP = "inline-flex min-h-11 items-center justify-center rounded-knop bg-nacht px-4 font-semibold text-white hover:bg-nacht-2";

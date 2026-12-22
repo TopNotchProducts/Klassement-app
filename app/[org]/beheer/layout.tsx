@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { vereisBeheerder } from "@/lib/auth";
-import { KLASSEMENT, normaliseer } from "@/lib/clubkleur";
 import { ClubChip, Woordmerk } from "@/components/merk";
 import { BeheerNav } from "./nav";
 
-/** Het beheer is van Klassement (nachtblauw + kalklijn), met een chip van de club die je beheert. */
+/** Het beheer is van Klassement (nachtblauwe kop, kalklijn-tabstreep), met een chip van de club die je beheert. */
 export default async function BeheerLayout({ children, params }: LayoutProps<"/[org]/beheer">) {
   const { org } = await params;
   const { organisatie } = await vereisBeheerder(org);
-  const clubkleur = normaliseer(organisatie.kleur_primair) ?? KLASSEMENT.nacht;
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
@@ -19,7 +17,7 @@ export default async function BeheerLayout({ children, params }: LayoutProps<"/[
           </Link>
           {/* Op een telefoon staat de chip op een eigen regel, zodat de clubnaam leesbaar blijft. */}
           <div className="order-last flex w-full min-w-0 pb-1 sm:order-none sm:w-auto sm:flex-1 sm:justify-end sm:pb-0">
-            <ClubChip naam={organisatie.naam} kleur={clubkleur} />
+            <ClubChip naam={organisatie.naam} logo={organisatie.logo_url} />
           </div>
           <Link href={`/${org}`} className="inline-flex min-h-11 shrink-0 items-center text-sm text-white/80 underline hover:text-white">
             Publieke site

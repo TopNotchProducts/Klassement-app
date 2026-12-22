@@ -41,8 +41,8 @@ export function KlapKaart({ titel, dicht, children, className = "" }: { titel: s
 }
 
 const knopStijl = {
-  // Beheer is Klassement: kalklijn als vlak met nachtblauwe tekst (13,3:1).
-  primair: "bg-kalk text-nacht hover:brightness-95",
+  // Op licht: nachtblauw met witte tekst (17,3:1). Kalklijn alleen als knop op donker.
+  primair: "bg-nacht text-white hover:bg-nacht-2",
   secundair: "border-[1.5px] border-nacht bg-transparent text-nacht hover:bg-zaal",
   gevaar: "bg-red-600 text-white hover:bg-red-700",
 } as const;
@@ -122,6 +122,23 @@ export function Vinkje({ label, hulp, ...props }: ComponentProps<"input"> & { la
   return (
     <label className="flex min-h-11 items-start gap-3 py-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
       <input type="checkbox" className="mt-1 size-5 accent-nacht" {...props} />
+      <span>
+        <span className="text-inkt">{label}</span>
+        {hulp && <span className="block text-sm text-leisteen">{hulp}</span>}
+      </span>
+    </label>
+  );
+}
+
+/** Aan/uit-schakelaar in een formulier (een checkbox als schakelaar; werkt zonder JavaScript). */
+export function SchakelaarVeld({ label, hulp, ...props }: ComponentProps<"input"> & { label: string; hulp?: string }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+      <input type="checkbox" role="switch" className="peer sr-only" {...props} />
+      <span
+        aria-hidden
+        className="relative mt-0.5 inline-flex h-6 w-11 shrink-0 rounded-full bg-leisteen/40 transition peer-checked:bg-nacht peer-focus-visible:ring-2 peer-focus-visible:ring-nacht peer-focus-visible:ring-offset-2 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-all peer-checked:after:left-[1.375rem]"
+      />
       <span>
         <span className="text-inkt">{label}</span>
         {hulp && <span className="block text-sm text-leisteen">{hulp}</span>}

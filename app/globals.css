@@ -14,12 +14,6 @@
   --k-leisteen: #4a505c;
   --k-zaal: #f4f6f8;
   --k-lijn: #e3e6eb;
-
-  /* Clubkleur: per organisatie gezet op de publieke layout (lib/clubkleur.ts). */
-  --club: var(--k-nacht);
-  --club-tekst: #ffffff;
-  --club-tint: #e2e4e7;
-  --club-streep: var(--k-nacht);
 }
 
 @theme inline {
@@ -32,10 +26,6 @@
   --color-leisteen: var(--k-leisteen);
   --color-zaal: var(--k-zaal);
   --color-lijn: var(--k-lijn);
-  --color-club: var(--club);
-  --color-club-tekst: var(--club-tekst);
-  --color-club-tint: var(--club-tint);
-  --color-club-streep: var(--club-streep);
 
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-kop: var(--font-barlow), var(--font-inter), system-ui, sans-serif;

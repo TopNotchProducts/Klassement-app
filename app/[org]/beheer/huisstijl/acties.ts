@@ -7,21 +7,23 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
+/** Naam, logo en (optioneel) één clubkleur. De clubkleur wordt in v1 nog niet in de app getoond. */
 export async function wijzigHuisstijl(formData: FormData) {
   const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
   const naam = tekst(formData, "naam");
-  // Een getypte kleurcode gaat voor de kleurkiezer (clubs kennen hun code vaak precies).
-  const kies = (veld: string) => normaliseer(tekst(formData, `${veld}_code`).replace(/^([0-9a-f]{6})$/i, "#$1")) ?? normaliseer(tekst(formData, veld));
-  const kleur1 = kies("kleur_primair");
-  const kleur2 = vinkje(formData, "tweede_kleur") ? kies("kleur_secundair") : null;
   if (!naam) terugMet(pad, "fout", "De naam mag niet leeg zijn.");
-  if (!kleur1) terugMet(pad, "fout", "Kies een geldige hoofdkleur, bijvoorbeeld #C8102E.");
-  if (vinkje(formData, "tweede_kleur") && !kleur2) terugMet(pad, "fout", "Kies een geldige tweede kleur, of zet de tweede kleur uit.");
+  // Een getypte kleurcode gaat voor de kleurkiezer (clubs kennen hun code vaak precies).
+  const metKleur = vinkje(formData, "met_kleur");
+  const kleur = metKleur
+    ? normaliseer(tekst(formData, "kleur_code").replace(/^([0-9a-f]{6})$/i, "#$1")) ?? normaliseer(tekst(formData, "kleur"))
+    : null;
+  if (metKleur && !kleur) terugMet(pad, "fout", "Kies een geldige clubkleur, bijvoorbeeld #C8102E, of zet de clubkleur uit.");
 
-  const wijziging: { naam: string; kleur_primair: string; kleur_secundair: string | null; logo_url?: string | null } = {
+  // Het veld voor een tweede kleur is vervallen (huisstijl model 2); een oude waarde ruimen we op.
+  const wijziging: { naam: string; kleur_primair: string | null; kleur_secundair: null; logo_url?: string | null } = {
     naam,
-    kleur_primair: kleur1,
-    kleur_secundair: kleur2,
+    kleur_primair: kleur,
+    kleur_secundair: null,
   };
 
   const logo = formData.get("logo");
@@ -39,7 +41,7 @@ export async function wijzigHuisstijl(formData: FormData) {
     const { data: oud } = await opslag.list(organisatie.id);
     const weg = (oud ?? []).map((f) => `${organisatie.id}/${f.name}`).filter((p) => p !== pad_);
     if (weg.length) await opslag.remove(weg);
-  } else if (formData.get("logo_weg") === "on") {
+  } else if (vinkje(formData, "logo_weg")) {
     wijziging.logo_url = null;
   }
 

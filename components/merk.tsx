@@ -36,21 +36,35 @@ export function Woordmerk({ variant = "op-donker", achtervoegsel }: { variant?: 
   );
 }
 
-/** "via klassement" onderaan de publieke app: leisteen, 12 px. */
-export function ViaKlassement() {
+/** "WAC Gemert" → "WG", "Witte Ster Futsal" → "WS": voor een club zonder logo. */
+export function initialen(naam: string): string {
+  const woorden = naam.replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+  const letters = woorden.length > 1 ? woorden[0][0] + woorden[1][0] : (woorden[0] ?? "?").slice(0, 2);
+  return letters.toUpperCase();
+}
+
+/**
+ * Clublogo op nachtblauw: het logo op een wit vlak, of zonder logo de initialen in een afgerond
+ * vlak in nachtblauw-2. `formaat` bepaalt de grootte (40 px in de kop, kleiner in een chip).
+ */
+export function ClubLogo({ naam, logo, klein = false }: { naam: string; logo: string | null; klein?: boolean }) {
+  const maat = klein ? "size-6 rounded-md text-[10px]" : "size-10 rounded-[10px] text-sm";
+  if (logo) {
+    // eslint-disable-next-line @next/next/no-img-element -- logo uit Supabase Storage, wisselend formaat
+    return <img src={logo} alt="" className={`${maat} shrink-0 bg-white object-contain ${klein ? "p-0.5" : "p-1"}`} />;
+  }
   return (
-    <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 text-xs text-leisteen hover:underline">
-      <Beeldmerk variant="via" className="size-4" />
-      via klassement
-    </Link>
+    <span aria-hidden className={`${maat} inline-flex shrink-0 items-center justify-center bg-nacht-2 font-bold text-white ring-1 ring-white/15`}>
+      {initialen(naam)}
+    </span>
   );
 }
 
-/** Een chip met de clubkleur als bolletje en de naam: laat in het beheer zien welke club je beheert. */
-export function ClubChip({ naam, kleur }: { naam: string; kleur: string }) {
+/** Chip in de beheerkop: laat zien welke club je beheert (logo of initialen + naam). */
+export function ClubChip({ naam, logo }: { naam: string; logo: string | null }) {
   return (
-    <span className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-full bg-nacht-2 px-3 py-1 text-sm text-white">
-      <span aria-hidden className="size-3 shrink-0 rounded-full ring-1 ring-white/40" style={{ background: kleur }} />
+    <span className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-full bg-nacht-2 py-1 pr-3 pl-1 text-sm text-white">
+      <ClubLogo naam={naam} logo={logo} klein />
       <span className="truncate">{naam}</span>
     </span>
   );
