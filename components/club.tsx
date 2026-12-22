@@ -2,6 +2,7 @@
 // nachtblauwe kop met klein het Klassement-logo, daaronder het clublogo en de clubnaam. Geen
 // clubkleur in de UI; de club is herkenbaar aan logo en naam.
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Beeldmerk, ClubLogo } from "./merk";
 
 export type Tab = { label: string; href: string; actief: boolean };
@@ -21,12 +22,15 @@ export function ClubKop({
   logo,
   ondertitel,
   tabs = [],
+  nav,
   href,
 }: {
   naam: string;
   logo: string | null;
   ondertitel?: string | null;
   tabs?: Tab[];
+  /** Eigen navigatie onder de kop (bijv. tabs die het actieve pad zelf bepalen). */
+  nav?: ReactNode;
   /** Klik op logo en naam: naar de startpagina van de club. */
   href?: string;
 }) {
@@ -51,7 +55,7 @@ export function ClubKop({
           <div className="mt-1 flex min-h-11 items-center gap-3">{club}</div>
         )}
       </div>
-      {tabs.length > 0 && <KopTabs tabs={tabs} />}
+      {nav ?? (tabs.length > 0 && <KopTabs tabs={tabs} />)}
     </header>
   );
 }

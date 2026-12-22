@@ -513,3 +513,19 @@ export async function bevestigDoorstroming(formData: FormData) {
   klaar();
   terugMet(veiligPad(tekst(formData, "naar"), pad), "ok", `${res.ok} Het schema staat als concept klaar.`);
 }
+
+/** Scheidsrechterslink van een wedstrijd: maken, of vervangen (de oude link werkt dan niet meer). */
+export async function scheidsrechterLink(formData: FormData) {
+  const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
+  const id = tekst(formData, "id");
+  const { data: w } = await supabase.from("wedstrijd").select("id").eq("id", id).eq("organisatie_id", organisatie.id).maybeSingle();
+  if (!w) terugMet(pad, "fout", "Wedstrijd niet gevonden.");
+  if (vinkje(formData, "vervang")) {
+    const { error } = await supabase.from("wedstrijd_token").delete().eq("wedstrijd_id", id);
+    if (error) terugMet(pad, "fout", foutmelding(error));
+  }
+  const { error } = await supabase.from("wedstrijd_token").upsert({ wedstrijd_id: id, organisatie_id: organisatie.id }, { onConflict: "wedstrijd_id", ignoreDuplicates: true });
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  terugMet(pad, "ok", vinkje(formData, "vervang") ? "Er is een nieuwe scheidsrechterslink; de oude werkt niet meer." : "De scheidsrechterslink is klaar.");
+}

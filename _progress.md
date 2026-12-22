@@ -197,4 +197,28 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
     heen en terug (112), beker 4 poules → knockout (24 + 7), 87 bevestigd, 1 uitgesteld, kaarten, nieuws, historie.
     Vandaag (22-12) 8 wedstrijden gepland (om de scheidsrechter te testen). Bart logt in als platformbeheerder.
     Controleshots `docs/screenshots/fase-4b/`.
-- [ ] 4c Scheidsrechter, aanvoerder, publieke pagina's, teampagina + favoriet, popover → screenshots, STOP
+- [x] 4c (2026-12-22), behalve de aanvoerder:
+  - Publiek (`app/[org]/(publiek)/`, `lib/publiek.ts`, `components/publiek*.tsx`): overzicht, programma, uitslagen
+    (filter per onderdeel), stand per klasse (pillen, tiebreakers in gewone taal), topscorers, toernooipagina
+    (poules/ranglijst + knockoutboom met placeholders), teams, teampagina (logo, klasse en positie, programma,
+    uitslagen, selectie zonder verborgen spelers), nieuws, historie. Nooit concept, nooit verborgen spelers (ook
+    niet voor ingelogde leden). Live: verversen elke 30 s zolang er een wedstrijd bezig is.
+  - Favoriet team: cookie `k_fav_<slug>` (server action op de teampagina), alleen markering in de stand (ook
+    toernooiranglijst). Bezoeken per kalenderdag geteld in `proxy.ts` (`k_bezoek_<slug>`), popover bij het 3e
+    bezoek, één keer (`k_vraag_<slug>`, gezet bij tonen). Regels in `lib/bezoek.ts` + `tests/bezoek.test.ts`.
+  - Scheidsrechter: token-link `/s/<token>` (service role ná tokencontrole; acties staan alleen events en
+    gepland → bezig → bevestigd toe) en ingelogd `/[org]/scheidsrechter` (vandaag / alle, RLS + triggers).
+    Invoerscherm: start, doelpunt (speler / eigen doelpunt / later invullen), kaarten, bevestigen (knockout
+    gelijk → winnaar na strafschoppen), achteraf aanpassen. Beheer: kaart "Uitslag en scheidsrechter" op de
+    wedstrijdpagina (link maken/vervangen). Slug `s` gereserveerd; startpagina stuurt een scheidsrechter
+    naar zijn overzicht.
+  - e2e `scratchpad/e2e/fase4c.mjs` op de demo (daarna demo opnieuw opgebouwd): alle checks groen, o.a. stand
+    direct bijgewerkt, winnaar na strafschoppen in de halve finale, favoriet over sessies heen, popover één
+    keer, scheidsrechter niet in het beheer. Screenshots `docs/screenshots/fase-4c/` (25, geen overloop).
+- [ ] **Aanvoerder** ← WACHT OP AKKOORD (chokepoint 2): voorstel `docs/voorstel-rls-4c.sql` (team bij
+    aanvoerder, tabel `spelerslijst` met RLS + trigger, conceptwedstrijden niet meer publiek). Na akkoord:
+    migratie + isolatietest + aanvoerder-UI (spelerslijst vooraf per wedstrijd; scheidsrechter kiest dan uit
+    die lijst) + koppeling team bij "Leden".
+- [ ] **UX-akkoord van Bart op 4c** (screenshots 360 px) ← WACHT OP BART. Daarna STOP: Bart test met de demo.
+- Bekend: Next logt bij `/`, `/[org]/beheer` en `/[org]/scheidsrechter` "Date.now() while prerendering" vanuit
+  supabase-js (sessie laden); de pagina's werken. Bestond al bij `/`.

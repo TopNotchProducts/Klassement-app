@@ -132,7 +132,9 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
 - **Kleuren alleen via CSS-variabelen of Tailwind-theme-tokens** (`--k-*`), nooit losse
   hexwaarden in componenten.
 - **Waar het staat:** tokens en fonts in `app/globals.css`, het merk in `components/merk.tsx`,
-  de publieke bouwstenen in `components/club.tsx`.
+  de kop in `components/club.tsx`, publieke pagina's in `components/publiek*.tsx` en `lib/publiek.ts`
+  (nooit concept of verborgen spelers), favoriet/bezoek-cookies in `lib/bezoek.ts`, scheidsrechter in
+  `lib/scheidsrechter*.ts` (token-link `/s/<token>`: service role pas ná de tokencontrole).
 
 ### Conventies
 - **Taal:** het domein in het Nederlands (tabellen, kolommen, routes, UI). Code-identifiers

@@ -35,7 +35,7 @@ function klaar(r: { fout: string } | { ok: string }, wat: string) {
   console.log(`  ${wat}: ${r.ok}`);
 }
 
-// Vaste willekeur (mulberry32), zodat elke run dezelfde demo oplevert.
+// Vaste willekeur (mulberry32): elke run geeft een vergelijkbare demo (de volgorde uit de database kan verschillen).
 let zaad = 20261222;
 function kans(): number {
   zaad = (zaad + 0x6d2b79f5) | 0;
