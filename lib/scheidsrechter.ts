@@ -1,25 +1,20 @@
 import "server-only";
-// Scheidsrechter: toegang via een token-link per wedstrijd (zonder login) of ingelogd als
-// scheidsrechter/beheerder van de organisatie. Bij een token werkt de server met de service role
-// (na het controleren van het token); de acties in lib/scheidsrechter-acties.ts staan dan alleen
-// toe wat een scheidsrechter ook ingelogd mag (events, status gepland → bezig → bevestigd).
-// Ingelogd gelden RLS en de triggers zelf.
+// Scheidsrechter: alleen ingelogd, als scheidsrechter (of beheerder) van de organisatie. Er is
+// bewust geen link zonder login (besluit 2026-12-22). RLS en de triggers bepalen wat mag.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { huidigeGebruiker } from "./auth";
 import { eerste } from "./stand";
-import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import type { Database } from "./supabase/database.types";
 
 type Client = SupabaseClient<Database>;
-export type Toegang = { token: string } | { org: string; wedstrijd: string };
+export type Toegang = { org: string; wedstrijd: string };
 export type EventType = Database["public"]["Enums"]["wedstrijd_event_type"];
 
 const WEDSTRIJD = "id, organisatie_id, fase_id, status, datum, starttijd, ronde, slot, bracket_id, thuis_team_id, uit_team_id, veld (naam), fase (type, onderdeel (naam, seizoen_id)), organisatie (naam, slug, logo_url)";
 
 export type Geopend = {
   db: Client;
-  viaToken: boolean;
   wedstrijd: {
     id: string;
     organisatieId: string;
@@ -47,27 +42,14 @@ export async function vereisScheidsrechter(slug: string) {
   return mag === true ? { db, organisatie, gebruiker } : null;
 }
 
-/** De wedstrijd achter een token of (ingelogd) een wedstrijd-id; null als er geen toegang is. */
+/** Een wedstrijd van de organisatie, als de ingelogde gebruiker daar scheidsrechter of beheerder is; anders null. */
 export async function openWedstrijd(t: Toegang): Promise<Geopend | null> {
-  let db: Client;
-  let id: string;
-  let orgId: string | null = null;
-  if ("token" in t) {
-    if (!/^[0-9a-f]{16,128}$/.test(t.token)) return null;
-    db = createAdminClient();
-    const { data } = await db.from("wedstrijd_token").select("wedstrijd_id").eq("token", t.token).maybeSingle();
-    if (!data) return null;
-    id = data.wedstrijd_id;
-  } else {
-    const ctx = await vereisScheidsrechter(t.org);
-    if (!ctx || !/^[0-9a-f-]{36}$/.test(t.wedstrijd)) return null;
-    db = ctx.db;
-    id = t.wedstrijd;
-    orgId = ctx.organisatie.id;
-  }
-  let q = db.from("wedstrijd").select(WEDSTRIJD).eq("id", id);
-  if (orgId) q = q.eq("organisatie_id", orgId);
-  const { data: w } = await q.maybeSingle();
+  const ctx = await vereisScheidsrechter(t.org);
+  if (!ctx || !/^[0-9a-f-]{36}$/.test(t.wedstrijd)) return null;
+  const db = ctx.db;
+  const id = t.wedstrijd;
+  const orgId = ctx.organisatie.id;
+  const { data: w } = await db.from("wedstrijd").select(WEDSTRIJD).eq("id", id).eq("organisatie_id", orgId).maybeSingle();
   if (!w) return null;
   const fase = eerste(w.fase);
   const onderdeel = eerste(fase?.onderdeel);
@@ -75,7 +57,6 @@ export async function openWedstrijd(t: Toegang): Promise<Geopend | null> {
   if (!fase || !onderdeel || !organisatie) return null;
   return {
     db,
-    viaToken: "token" in t,
     wedstrijd: {
       id: w.id,
       organisatieId: w.organisatie_id,

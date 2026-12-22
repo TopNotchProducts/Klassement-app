@@ -1,7 +1,7 @@
 "use server";
-// Acties van het invoerscherm van de scheidsrechter. Elke actie opent de wedstrijd opnieuw via
-// het token of de login (een server action is een publiek endpoint) en staat alleen toe wat een
-// scheidsrechter mag: events toevoegen/aanpassen/verwijderen en de status gepland → bezig →
+// Acties van het invoerscherm van de scheidsrechter. Elke actie controleert opnieuw de login en
+// de rol (een server action is een publiek endpoint; RLS en triggers dwingen het ook af) en doet
+// alleen wat een scheidsrechter mag: events toevoegen/aanpassen/verwijderen en de status gepland → bezig →
 // bevestigd. Een bevestigde uitslag blijft aan te passen. De score volgt altijd uit de events.
 import { foutmelding } from "./fouten";
 import { invoerGegevens, nietInvoerbaar, openWedstrijd, type Geopend, type Toegang } from "./scheidsrechter";
@@ -12,7 +12,7 @@ type Kaart = "geel" | "groen" | "rood";
 
 async function open(t: Toegang): Promise<{ g: Geopend } | { fout: string }> {
   const g = await openWedstrijd(t);
-  if (!g) return { fout: "Deze wedstrijd is niet (meer) te openen. Vraag het bestuur om een nieuwe link." };
+  if (!g) return { fout: "Je bent niet (meer) ingelogd als scheidsrechter van deze club. Log opnieuw in." };
   const { handmatig } = await invoerGegevens(g);
   const reden = nietInvoerbaar(g.wedstrijd, handmatig);
   return reden ? { fout: reden } : { g };

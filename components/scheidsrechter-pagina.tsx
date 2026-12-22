@@ -1,4 +1,4 @@
-// Het invoerscherm van één wedstrijd (token-link of ingelogd): eigen weergave zonder navigatie.
+// Het invoerscherm van één wedstrijd (ingelogde scheidsrechter): eigen weergave zonder navigatie.
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { datumKop } from "@/lib/fase";

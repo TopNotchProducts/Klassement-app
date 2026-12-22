@@ -10,7 +10,6 @@ export const GERESERVEERDE_SLUGS = new Set([
   "beheer",
   "_next",
   "favicon.ico",
-  "s", // scheidsrechterslinks: /s/<token>
 ]);
 
 export const SLUG_PATROON = /^[a-z0-9]+(-[a-z0-9]+)*$/;

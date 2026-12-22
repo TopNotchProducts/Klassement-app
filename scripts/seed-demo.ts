@@ -272,6 +272,10 @@ async function main() {
     console.log("Gespeelde wedstrijden (tot vandaag)");
     await speel([compFase.id, groep.id], spelersVan, O.organisatie_id);
 
+    // Voorbeeld van puntenaftrek in de competitie.
+    const snackbar = ok(await db.from("inschrijving").select("id").eq("poule_id", klassen[1].id).eq("team_id", teamIds[1][2]).single(), "inschrijving snackbar");
+    ok(await db.from("punt_correctie").insert({ ...O, inschrijving_id: snackbar.id, punten: -3, reden: "Niet opgekomen op 24 november" }), "puntaftrek");
+
     console.log("Doorstroming beker → knockout");
     klaar(await voerDoorstromingUit(db, org.id, groep.id, { ookMetOpenWedstrijden: false }), "doorstroming");
     const bracketId = knockout.bracket[0].id;
@@ -305,18 +309,15 @@ async function main() {
   console.log(`Klaar: ${await tel("team")} teams, ${await tel("speler")} spelers, ${await tel("wedstrijd")} wedstrijden (${gespeeld} gespeeld).`);
 }
 
-/** Alle wedstrijden vóór vandaag krijgen doelpunten en kaarten en worden bevestigd; één wedstrijd is uitgesteld. */
+/** Alle wedstrijden vóór vandaag krijgen doelpunten en kaarten en worden bevestigd. */
 async function speel(faseIds: string[], spelersVan: Map<string, string[]>, organisatieId: string) {
   const wedstrijden = ok(
     await db.from("wedstrijd").select("id, datum, thuis_team_id, uit_team_id").in("fase_id", faseIds).lt("datum", VANDAAG).order("datum").order("starttijd"),
     "gespeelde wedstrijden",
   );
-  // De laatste competitieavond vóór vandaag: één wedstrijd uitgesteld (laat zien hoe dat eruitziet).
-  const uitgesteld = wedstrijden.findLast((w) => w.datum! < VANDAAG)?.id;
   const events: Database["public"]["Tables"]["wedstrijd_event"]["Insert"][] = [];
   const bevestig: string[] = [];
   for (const w of wedstrijden) {
-    if (w.id === uitgesteld) continue;
     for (const [team, aantal] of [[w.thuis_team_id!, doelpunten()], [w.uit_team_id!, doelpunten()]] as const) {
       const spelers = spelersVan.get(team)!;
       for (let i = 0; i < aantal; i++) {
@@ -332,8 +333,7 @@ async function speel(faseIds: string[], spelersVan: Map<string, string[]>, organ
   }
   for (let i = 0; i < events.length; i += 500) ok(await db.from("wedstrijd_event").insert(events.slice(i, i + 500)), "events");
   for (let i = 0; i < bevestig.length; i += 100) ok(await db.from("wedstrijd").update({ status: "bevestigd" }).in("id", bevestig.slice(i, i + 100)), "bevestigen");
-  if (uitgesteld) ok(await db.from("wedstrijd").update({ status: "uitgesteld" }).eq("id", uitgesteld), "uitgesteld");
-  console.log(`  ${bevestig.length} wedstrijden bevestigd, ${events.length} events${uitgesteld ? ", 1 uitgesteld" : ""}.`);
+  console.log(`  ${bevestig.length} wedstrijden bevestigd, ${events.length} events.`);
 }
 
 main().catch((e) => {

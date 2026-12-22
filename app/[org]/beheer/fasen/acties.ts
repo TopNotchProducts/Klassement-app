@@ -514,18 +514,27 @@ export async function bevestigDoorstroming(formData: FormData) {
   terugMet(veiligPad(tekst(formData, "naar"), pad), "ok", `${res.ok} Het schema staat als concept klaar.`);
 }
 
-/** Scheidsrechterslink van een wedstrijd: maken, of vervangen (de oude link werkt dan niet meer). */
-export async function scheidsrechterLink(formData: FormData) {
+
+/** Puntenaftrek (of -correctie) voor een team in deze fase, met een reden. Telt mee in de stand. */
+export async function voegCorrectieToe(formData: FormData) {
   const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
-  const id = tekst(formData, "id");
-  const { data: w } = await supabase.from("wedstrijd").select("id").eq("id", id).eq("organisatie_id", organisatie.id).maybeSingle();
-  if (!w) terugMet(pad, "fout", "Wedstrijd niet gevonden.");
-  if (vinkje(formData, "vervang")) {
-    const { error } = await supabase.from("wedstrijd_token").delete().eq("wedstrijd_id", id);
-    if (error) terugMet(pad, "fout", foutmelding(error));
-  }
-  const { error } = await supabase.from("wedstrijd_token").upsert({ wedstrijd_id: id, organisatie_id: organisatie.id }, { onConflict: "wedstrijd_id", ignoreDuplicates: true });
+  const inschrijving = tekst(formData, "inschrijving_id");
+  const punten = getalOfNull(formData, "punten");
+  const reden = tekst(formData, "reden");
+  if (!inschrijving) terugMet(pad, "fout", "Kies het team.");
+  if (punten === null || Number.isNaN(punten) || punten === 0) terugMet(pad, "fout", "Vul een aantal punten in, bijvoorbeeld -3 voor 3 punten aftrek.");
+  if (Math.abs(punten) > 99) terugMet(pad, "fout", "Dat is wel erg veel punten. Vul maximaal 99 in.");
+  if (!reden) terugMet(pad, "fout", "Vul de reden in, bijvoorbeeld: niet opgekomen op 12 januari.");
+  const { error } = await supabase.from("punt_correctie").insert({ organisatie_id: organisatie.id, inschrijving_id: inschrijving, punten, reden });
   if (error) terugMet(pad, "fout", foutmelding(error));
   klaar();
-  terugMet(pad, "ok", vinkje(formData, "vervang") ? "Er is een nieuwe scheidsrechterslink; de oude werkt niet meer." : "De scheidsrechterslink is klaar.");
+  terugMet(pad, "ok", punten < 0 ? `${-punten} ${punten === -1 ? "punt" : "punten"} aftrek vastgelegd.` : `${punten} ${punten === 1 ? "punt" : "punten"} erbij vastgelegd.`);
+}
+
+export async function verwijderCorrectie(formData: FormData) {
+  const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
+  const { error } = await supabase.from("punt_correctie").delete().eq("id", tekst(formData, "id")).eq("organisatie_id", organisatie.id);
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  terugMet(pad, "ok", "De correctie is verwijderd.");
 }

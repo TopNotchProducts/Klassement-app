@@ -134,7 +134,7 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
 - **Waar het staat:** tokens en fonts in `app/globals.css`, het merk in `components/merk.tsx`,
   de kop in `components/club.tsx`, publieke pagina's in `components/publiek*.tsx` en `lib/publiek.ts`
   (nooit concept of verborgen spelers), favoriet/bezoek-cookies in `lib/bezoek.ts`, scheidsrechter in
-  `lib/scheidsrechter*.ts` (token-link `/s/<token>`: service role pas ná de tokencontrole).
+  `lib/scheidsrechter*.ts` (alleen ingelogd).
 
 ### Conventies
 - **Taal:** het domein in het Nederlands (tabellen, kolommen, routes, UI). Code-identifiers
@@ -162,8 +162,8 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
 |---|---|
 | `platform_beheerder` (Bart) | Organisaties aanmaken, support, alles inzien (tabel `platform_beheerder`; telt in `is_lid()` als lid van elke organisatie) |
 | `beheerder` (bestuur) | Alles binnen de eigen organisatie |
-| `scheidsrechter` | Token-link per wedstrijd **of** inloggen en dan alle wedstrijden van de organisatie zien. Uitslag invoeren en altijd achteraf kunnen aanpassen. Geen vaste toewijzing. |
-| `aanvoerder` | Spelerslijst vooraf, optioneel per organisatie. Blokkeert nooit een wedstrijd. |
+| `scheidsrechter` | **Alleen ingelogd** (geen link zonder login): alle wedstrijden van de organisatie zien, uitslag invoeren en altijd achteraf kunnen aanpassen. Geen vaste toewijzing. |
+| `aanvoerder` | Hoort per seizoen bij één team. Spelerslijst vooraf per wedstrijd (alleen aanvoerder of beheerder wijzigt), optioneel per organisatie. Blokkeert nooit een wedstrijd. |
 | Publiek | Lezen, zonder login |
 
 Leden staan in `organisatie_lid (user_id, organisatie_id, rol)`. Een gebruiker kan lid zijn
@@ -191,8 +191,8 @@ van meerdere organisaties.
 - `bracket` (fase, naam, label_prefix)
 - `wedstrijd` (organisatie, fase, poule|bracket, ronde, slot, veld, datum, starttijd,
   thuis_team, uit_team (beide nullable bij een knockout-placeholder), status, label,
-  winnaar_naar_wedstrijd_id, winnaar_naar_slot). Het scheidsrechterstoken staat in
-  `wedstrijd_token` (alleen voor de beheerder), omdat `wedstrijd` publiek leesbaar is.
+  winnaar_naar_wedstrijd_id, winnaar_naar_slot). De tabel `wedstrijd_token` bestaat
+  nog maar wordt niet gebruikt: de scheidsrechter voert alleen ingelogd in.
 - **Status:** `gepland` → `bezig` → `bevestigd`, of `afgelast` | `uitgesteld` | `gestaakt`.
 - `wedstrijd_event` (wedstrijd, type, team, speler nullable, minuut nullable). Types in v1:
   `doelpunt`, `eigen_doelpunt`, `doelpunt_onbekend`, `geel`, `groen`, `rood`.
@@ -336,7 +336,7 @@ Begin elke fase met het lezen van `_progress.md` (idempotentie: wat al af is, sl
 | 3b | **Huisstijl doorvoeren** (vóór de demo): tokens uit `docs/huisstijl.md` in `globals.css` en het Tailwind-theme, fonts via `next/font`, logo/favicon/PWA-icoon, de clubkleurfunctie in `lib/` met unit tests, beheer in Klassement-stijl, publieke kant in clubkleur. Vervangt de WAC-stijl en Geist. | Afgerond in model "clubkleur" (commit `eb6b1b7`); wordt in 4a omgebouwd. |
 | 4a | **Ombouw huisstijl naar model 2** (eerste stap van Fase 4): publieke kop nachtblauw met Klassement-logo, clublogo en naam; kalklijn-tabstreep; knoppen en klassepillen nachtblauw; geen clubkleur in de UI; veld en vinkje voor de tweede kleur weg uit het beheer; voorbeeld op de huisstijlpagina bijgewerkt; `--club-tint`/`--club-streep` en bijbehorende code opgeruimd (`lib/clubkleur.ts` en de tests blijven) | Screenshots op 360 px van publiek en beheer met een club met logo, een club zonder logo en een lange naam. Build, lint en test groen. |
 | 4b | **Eerst een correctie op 4a:** de clubkleurkiezer (schakelaar, kiezer, kleurcode) verdwijnt uit `beheer/huisstijl` en de bijbehorende action; de pagina heet voortaan "Clubgegevens" (naam + logo). De kolom `kleur_primair` en `lib/clubkleur.ts` blijven ongemoeid, maar worden nergens gelezen of geschreven; ook geen clubkleur in de chip van de beheerkop. **Daarna de demo-organisatie:** een idempotent seed-script (op `klassement-dev`, nooit op productie) dat de organisatie `demo` aanmaakt met fictieve teams (met logo's), spelers, locatie en velden, een competitie in 2 klassen en een beker, deels gespeeld (uitslagen, doelpunten, kaarten). Alleen fictieve namen, geen echte personen. | Bart kan inloggen als beheerder van `demo` en alles doorklikken |
-| 4c | Scheidsrechter (token en login, live), aanvoerder, alle publieke pagina's, teampagina's met favoriet team en de popover bij het 3e bezoek | Een wedstrijd invoeren werkt de stand en de bracket direct correct bij. Favoriet werkt over sessies heen. UX-akkoord van Bart (screenshots 360 px). **Daarna stop je:** Bart test met de demo-organisatie en besluit over de volgende stap en de demo aan externe organisatoren. |
+| 4c | Scheidsrechter (alleen ingelogd, live), aanvoerder, alle publieke pagina's, teampagina's met favoriet team en de popover bij het 3e bezoek | Een wedstrijd invoeren werkt de stand en de bracket direct correct bij. Favoriet werkt over sessies heen. UX-akkoord van Bart (screenshots 360 px). **Daarna stop je:** Bart test met de demo-organisatie en besluit over de volgende stap en de demo aan externe organisatoren. |
 | 5 | WAC-importscript, parallel draaien | Chokepoint. Standen, bekerstand en topscorers zijn exact gelijk aan de oude app. |
 | 6 | Eerste externe klant onboarden | De klant draait zelfstandig |
 
@@ -386,8 +386,8 @@ Controleer bij elke stap eerst wat al bestaat (idempotent). Verifieer de CLI-syn
 6. **Upgraden naar Vercel Pro en Supabase Pro doet Bart zelf in het dashboard**, vlak voor de
    eerste betalende klant. Tot die tijd blijft alles gratis.
 7. **Mail en domein: pas nodig zodra anderen dan Bart moeten inloggen** (externe testers, het
-   WAC-bestuur, uiterlijk Fase 5). Fase 4 kan zonder: Bart test zelf, en de scheidsrechter werkt
-   ook via de token-link. Tot die tijd volstaat de standaard-SMTP van Supabase, omdat Bart het enige
+   WAC-bestuur, uiterlijk Fase 5). Fase 4 kan zonder: Bart test zelf (als platformbeheerder ook als
+   scheidsrechter). Andere scheidsrechters kunnen pas inloggen als dit geregeld is. Tot die tijd volstaat de standaard-SMTP van Supabase, omdat Bart het enige
    teamlid is. App-URL tot dan: `*.vercel.app`. Daarna registreert Bart het domein (Klassement,
    bijvoorbeeld `klassement.app` of `mijnklassement.nl`), maakt een Resend-account aan en voegt
    het domein toe. Claude Code geeft de exacte

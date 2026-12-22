@@ -3,8 +3,8 @@ import type { Regel } from "@/lib/ranglijst";
 import { TIEBREAKER_TEKST } from "@/lib/regelset";
 import { eerste, laadStand, type StandGroep } from "@/lib/stand";
 import { aantal } from "@/lib/tekst";
-import { ActieVelden, Kaart, Knop, Leeg, Vinkje } from "@/components/ui";
-import { bevestigDoorstroming, legLotingVast } from "../../acties";
+import { ActieVelden, Invoer, Kaart, Keuze, Knop, Leeg, Toevoegen, VerwijderKnop, Vinkje } from "@/components/ui";
+import { bevestigDoorstroming, legLotingVast, verwijderCorrectie, voegCorrectieToe } from "../../acties";
 import { FaseKop, laadFase } from "../kop";
 
 const getal = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
@@ -66,14 +66,24 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
   const terug = `/${org}/beheer/fasen/${faseId}/stand`;
   const av = { org, terug };
 
-  const [stand, { data: regels }] = await Promise.all([
+  const [stand, { data: regels }, { data: inschrijvingen }] = await Promise.all([
     laadStand(supabase, faseId),
     supabase
       .from("doorstroomregel")
       .select("id, positie_van, positie_tot, bracket (naam, wedstrijd (id)), poule (naam)")
       .eq("van_fase_id", faseId)
       .order("positie_van"),
+    supabase
+      .from("inschrijving")
+      .select("id, team (naam), poule!inner (fase_id, naam), punt_correctie (id, punten, reden, aangemaakt_op)")
+      .eq("poule.fase_id", faseId),
   ]);
+  const teamsInFase = (inschrijvingen ?? [])
+    .map((i) => ({ id: i.id, naam: eerste(i.team)?.naam ?? "?", poule: eerste(i.poule)?.naam ?? "", correcties: i.punt_correctie }))
+    .sort((a, b) => a.naam.localeCompare(b.naam, "nl"));
+  const correcties = teamsInFase
+    .flatMap((t) => t.correcties.map((c) => ({ ...c, team: t.naam })))
+    .sort((a, b) => b.aangemaakt_op.localeCompare(a.aangemaakt_op));
   if (!stand) return null;
   const doorstroom = (regels ?? []).map((r) => ({
     id: r.id,
@@ -152,6 +162,52 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
             </Kaart>
           );
         })}
+
+        <Kaart titel="Puntenaftrek">
+          <p className="mb-3 text-sm text-leisteen">Bijvoorbeeld bij niet opkomen of een reglementaire straf. De stand telt de punten meteen mee en toont een sterretje bij het team.</p>
+          {correcties.length === 0 ? (
+            <Leeg>Nog geen puntenaftrek.</Leeg>
+          ) : (
+            <ul className="divide-y divide-lijn">
+              {correcties.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span className="min-w-0">
+                    <span className="font-medium">{c.team}</span>{" "}
+                    <span className={`font-semibold tabular-nums ${c.punten < 0 ? "text-red-700" : "text-kalk-donker"}`}>
+                      {c.punten > 0 ? "+" : ""}
+                      {c.punten} pnt
+                    </span>
+                    <span className="block text-sm text-leisteen">{c.reden}</span>
+                  </span>
+                  <VerwijderKnop actie={verwijderCorrectie} vraag={`De correctie van ${c.punten} punten voor ${c.team} verwijderen?`}>
+                    <ActieVelden {...av} id={c.id} />
+                  </VerwijderKnop>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Toevoegen label="Puntenaftrek toevoegen" open={false}>
+            <form action={voegCorrectieToe} className="flex flex-col gap-3">
+              <ActieVelden {...av} />
+              <Keuze label="Team" name="inschrijving_id" required defaultValue="" disabled={teamsInFase.length === 0}>
+                <option value="" disabled>
+                  Kies een team
+                </option>
+                {teamsInFase.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.naam}
+                    {perPoule ? ` (${t.poule})` : ""}
+                  </option>
+                ))}
+              </Keuze>
+              <Invoer label="Punten" name="punten" type="number" min={-99} max={99} step={1} defaultValue={-3} required hulp="Negatief voor aftrek (-3), positief om punten terug te geven." />
+              <Invoer label="Reden" name="reden" required placeholder="Niet opgekomen op 12 januari" hulp="Staat bij de correctie in het beheer." />
+              <Knop className="sm:self-start" disabled={teamsInFase.length === 0}>
+                Vastleggen
+              </Knop>
+            </form>
+          </Toevoegen>
+        </Kaart>
 
         {doorstroom.length > 0 && (
           <Kaart titel="Doorstroming">

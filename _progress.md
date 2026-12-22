@@ -206,17 +206,22 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
   - Favoriet team: cookie `k_fav_<slug>` (server action op de teampagina), alleen markering in de stand (ook
     toernooiranglijst). Bezoeken per kalenderdag geteld in `proxy.ts` (`k_bezoek_<slug>`), popover bij het 3e
     bezoek, één keer (`k_vraag_<slug>`, gezet bij tonen). Regels in `lib/bezoek.ts` + `tests/bezoek.test.ts`.
-  - Scheidsrechter: token-link `/s/<token>` (service role ná tokencontrole; acties staan alleen events en
-    gepland → bezig → bevestigd toe) en ingelogd `/[org]/scheidsrechter` (vandaag / alle, RLS + triggers).
+  - Scheidsrechter: alleen ingelogd `/[org]/scheidsrechter` (vandaag / alle, RLS + triggers). De token-link
+    `/s/<token>` is op verzoek van Bart weer verwijderd (2026-12-22); `wedstrijd_token` blijft ongebruikt staan.
     Invoerscherm: start, doelpunt (speler / eigen doelpunt / later invullen), kaarten, bevestigen (knockout
-    gelijk → winnaar na strafschoppen), achteraf aanpassen. Beheer: kaart "Uitslag en scheidsrechter" op de
-    wedstrijdpagina (link maken/vervangen). Slug `s` gereserveerd; startpagina stuurt een scheidsrechter
-    naar zijn overzicht.
+    gelijk → winnaar na strafschoppen), achteraf aanpassen. Beheer: kaart "Uitslag" op de wedstrijdpagina
+    ("Uitslag invoeren"). Startpagina stuurt een scheidsrechter naar zijn overzicht.
+  - Puntenaftrek (2026-12-22, op verzoek): kaart op de standpagina in het beheer (team, punten, reden;
+    verwijderen). Publieke stand toont een sterretje. Demo heeft één voorbeeld; geen "uitgesteld" meer in de
+    demo (uitstellen = verplaatsen of speeldag verplaatsen, zoals in Fase 3 afgesproken). e2e
+    `scratchpad/e2e/puntaftrek.mjs` groen, screenshots 25–26.
   - e2e `scratchpad/e2e/fase4c.mjs` op de demo (daarna demo opnieuw opgebouwd): alle checks groen, o.a. stand
     direct bijgewerkt, winnaar na strafschoppen in de halve finale, favoriet over sessies heen, popover één
     keer, scheidsrechter niet in het beheer. Screenshots `docs/screenshots/fase-4c/` (25, geen overloop).
-- [ ] **Aanvoerder** ← WACHT OP AKKOORD (chokepoint 2): voorstel `docs/voorstel-rls-4c.sql` (team bij
-    aanvoerder, tabel `spelerslijst` met RLS + trigger, conceptwedstrijden niet meer publiek). Na akkoord:
+- [ ] **Aanvoerder** ← WACHT OP AKKOORD (chokepoint 2): voorstel `docs/voorstel-rls-4c.sql`, herzien na
+    Barts reactie: tabel `aanvoerder` (per seizoen één team), tabel `spelerslijst` (wijzigen alleen aanvoerder
+    van dat team of beheerder), conceptwedstrijden niet meer publiek. Open keuze: spelerslijst alleen voor
+    ingelogde leden (voorstel) of publiek. Na akkoord:
     migratie + isolatietest + aanvoerder-UI (spelerslijst vooraf per wedstrijd; scheidsrechter kiest dan uit
     die lijst) + koppeling team bij "Leden".
 - [ ] **UX-akkoord van Bart op 4c** (screenshots 360 px) ← WACHT OP BART. Daarna STOP: Bart test met de demo.

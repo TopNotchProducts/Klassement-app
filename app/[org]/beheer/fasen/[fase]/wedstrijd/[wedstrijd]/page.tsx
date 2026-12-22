@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { datumKop, morgenIso } from "@/lib/fase";
 import { eerste } from "@/lib/stand";
 import { andereDatumOpties, dagSlots } from "@/lib/programma";
 import { controleerVerplaatsing, RUIL_FILTERS, ruilFilter, type Doel, type PlanWedstrijd, type RuilFilter } from "@/lib/verplaatsen";
 import { ActieVelden, Invoer, Kaart, Keuze, KlapKaart, Knop, KnopLink, Leeg, Melding, PaginaKop, Schakelaar, VerwijderKnop } from "@/components/ui";
-import { scheidsrechterLink, verplaats, verwijderWedstrijd, wijzigWedstrijd } from "../../../acties";
+import { verplaats, verwijderWedstrijd, wijzigWedstrijd } from "../../../acties";
 import { laadFase, laadVelden } from "../../kop";
 import { knockoutNamen, StatusLabel, WEDSTRIJD_VELDEN, type Wedstrijd } from "../../wedstrijden";
 
@@ -42,10 +41,6 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
     herkomst = (kant) => namen.herkomst(w, kant);
   }
 
-  const { data: tokenRij } = await supabase.from("wedstrijd_token").select("token").eq("wedstrijd_id", wedstrijdId).maybeSingle();
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const linkUrl = tokenRij ? `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}/s/${tokenRij.token}` : null;
   const invoerbaar = !!w.thuis_team_id && !!w.uit_team_id && ["gepland", "bezig", "bevestigd"].includes(w.status);
   const basis = `/${org}/beheer/fasen/${faseId}`;
   const hier = `${basis}/wedstrijd/${wedstrijdId}`;
@@ -118,7 +113,7 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
       />
       <Melding zoek={zoek} />
 
-      <Kaart titel="Uitslag en scheidsrechter" className="mb-4">
+      <Kaart titel="Uitslag" className="mb-4">
         <div className="flex flex-col gap-3">
           <KnopLink href={`/${org}/scheidsrechter/${wedstrijdId}`} soort="secundair" className={`sm:self-start ${invoerbaar ? "" : "pointer-events-none opacity-50"}`} aria-disabled={!invoerbaar}>
             Uitslag invoeren
@@ -128,19 +123,7 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
               {w.status === "concept" ? "Kan pas na publiceren." : !w.thuis_team_id || !w.uit_team_id ? "Kan pas als beide teams bekend zijn." : "Deze wedstrijd is afgelast, uitgesteld of gestaakt."}
             </p>
           )}
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-inkt">Link voor de scheidsrechter (zonder inloggen)</span>
-            {linkUrl ? (
-              <input readOnly value={linkUrl} aria-label="Scheidsrechterslink" className="min-h-11 w-full min-w-0 rounded-knop border border-leisteen/40 bg-zaal px-3 font-mono text-sm text-inkt" />
-            ) : (
-              <span className="text-sm text-leisteen">Nog geen link. Iedereen met de link kan de uitslag van alleen deze wedstrijd invoeren.</span>
-            )}
-            <form action={scheidsrechterLink} className="mt-1 flex flex-wrap gap-2">
-              <ActieVelden org={org} terug={hier} id={wedstrijdId} />
-              {linkUrl && <input type="hidden" name="vervang" value="on" />}
-              <Knop soort="secundair">{linkUrl ? "Nieuwe link maken (oude vervalt)" : "Link maken"}</Knop>
-            </form>
-          </div>
+          <p className="text-sm text-leisteen">Scheidsrechters voeren de uitslag in na inloggen (via Leden toevoegen als scheidsrechter); zij zien alle wedstrijden van de club.</p>
         </div>
       </Kaart>
 

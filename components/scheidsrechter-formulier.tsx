@@ -39,7 +39,7 @@ export function ScheidsrechterFormulier({
   events: Gebeurtenis[];
   knockout: boolean;
   strafschoppen: string | null;
-  /** Na bevestigen terug naar het overzicht (ingelogd); bij een token-link blijft de pagina staan. */
+  /** Na bevestigen terug naar het overzicht. */
   terug: string | null;
 }) {
   const router = useRouter();
