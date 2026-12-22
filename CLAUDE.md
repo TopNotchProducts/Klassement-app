@@ -1,9 +1,10 @@
-# CLAUDE.md — Klassement (white-label competitiebeheer)
+# CLAUDE.md — Klassement (platform voor competitiebeheer)
 
 ## Project
 Multi-tenant webapp waarmee organisatoren van recreatieve zaalvoetbalcompetities zelfstandig
 een seizoen opzetten en draaien. Dat omvat klassen, teams, spelers, programma, toernooien/bekers,
-scheidsrechtersinvoer, standen en topscorers, onder hun eigen naam en logo.
+scheidsrechtersinvoer, standen en topscorers. Klassement is een **platform**, geen white label:
+de hele app staat in de Klassement-huisstijl, en de club is herkenbaar aan logo en naam.
 Eerste klant (tenant #1): WAC Gemert, dat overstapt vanaf de bestaande WAC-app
 (`~/AI Projecten/WAC-app`, alleen-lezen referentie).
 
@@ -116,18 +117,19 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
   worden samengevoegd. Een allow in `settings.local.json` overschrijft dus nooit een ask hier.
 
 ### Huisstijl
-- **Bron van waarheid: `docs/huisstijl.md`.** Daarin staan de kleurtokens, de typografie, de
-  logo-bestanden (`docs/huisstijl/`) en de regels voor de clubkleur. Lees het vóór elk UI-werk.
-- De publieke app is van de club (clubkleur). Het beheer en het platformbeheer zijn van
-  Klassement (nachtblauw + kalklijn).
+- **Bron van waarheid: `docs/huisstijl.md`** (model 2, "volledig Klassement"). Lees het vóór elk
+  UI-werk.
+- Publiek en beheer: overal Klassement-stijl. De publieke kop is nachtblauw, met het
+  Klassement-logo klein bovenaan en daaronder het clublogo en de clubnaam. De actieve tab heeft
+  een kalklijn-streep.
+- **Geen clubkleur in de UI.** `kleur_primair` blijft een optioneel veld; `lib/clubkleur.ts`
+  blijft bestaan voor een mogelijke latere uitbreiding, maar wordt in de UI niet gebruikt.
 - **Fonts:** Barlow Semi Condensed (koppen en cijfers) + Inter. Cijfers in standen en scores
   altijd met `tabular-nums`.
-- **Kleuren alleen via CSS-variabelen of Tailwind-theme-tokens** (`--k-*`, `--club-*`), nooit
-  losse hexwaarden in componenten.
-- **Waar het staat:** tokens en fonts in `app/globals.css` (Tailwind: `nacht`, `kalk`,
-  `kalk-donker`, `inkt`, `leisteen`, `zaal`, `lijn`, `club`, `club-tekst`, `club-tint`,
-  `club-streep`; `font-kop`; `rounded-knop`), het merk in `components/merk.tsx`, de publieke
-  bouwstenen (kop, LIVE-pil, voet) in `components/club.tsx`, de berekening in `lib/clubkleur.ts`.
+- **Kleuren alleen via CSS-variabelen of Tailwind-theme-tokens** (`--k-*`), nooit losse
+  hexwaarden in componenten.
+- **Waar het staat:** tokens en fonts in `app/globals.css`, het merk in `components/merk.tsx`,
+  de publieke bouwstenen in `components/club.tsx`.
 
 ### Conventies
 - **Taal:** het domein in het Nederlands (tabellen, kolommen, routes, UI). Code-identifiers
@@ -268,7 +270,8 @@ van meerdere organisaties.
   - Toernooi draaien: doorstroming bevestigen → knockout genereren.
   - **Wedstrijdbeheer:** afgelasten, uitstellen, staken (handmatige uitslag), corrigeren,
     puntenaftrek, schorsing.
-  - Nieuws, historie-import, huisstijl (logo en twee kleuren), CSV-export van alle data.
+  - Nieuws, historie-import, clubgegevens (naam, logo, optionele clubkleur; maar één kleur, het
+    veld voor een tweede kleur vervalt), CSV-export van alle data.
 - **Scheidsrechter:** live invoer, grote tikvlakken, een eigen weergave zonder navigatie,
   standaard de wedstrijden van vandaag. Klaar in minder dan 2 minuten.
 - **Publiek:**
@@ -276,8 +279,20 @@ van meerdere organisaties.
   - standen met de tiebreakers in gewone taal;
   - topscorers;
   - toernooipagina's: ranglijst en brackets, met placeholders voor toekomstige rondes;
-  - teams met foto, nieuws, historie.
+  - teams met foto, nieuws, historie;
+  - **teampagina** per team (naam, logo/foto, klasse, stand-positie, programma en uitslagen van
+    dat team, selectie zonder verborgen spelers) met een knop **"Favoriet team"**.
   - Mobile-first, zonder login.
+- **Favoriet team (zonder account):**
+  - Opslag in een functionele cookie per organisatie (één team per organisatie; zelfde patroon
+    als `lib/voorkeur.ts` in de WAC-app, server-side leesbaar).
+  - Zetten en weghalen via de knop op de teampagina.
+  - **Popover bij het 3e bezoek:** paneel onderin met een zoekbare teamlijst en "Nee, bedankt".
+    Een bezoek telt per kalenderdag (niet per pagina). Hij verschijnt één keer, nooit meer na
+    wegklikken of kiezen, en niet als er al een favoriet is.
+  - Effect in v1: het favoriete team wordt gemarkeerd in de stand (kalklijn-tint, zie
+    `docs/huisstijl.md`). **Geen wijzigingen aan kop, filters of standaardweergave**: dat besluit
+    Bart pas na een test met de demo-organisatie.
 
 ### Expliciet buiten scope v1
 Digitale spelersaanmelding en spelerspas (v2, hoge prioriteit) · potindeling ·
@@ -299,7 +314,8 @@ offline-invoer · eendaagse eventfeatures.
 - Er is geen WAC-specifieke code of constante. WAC is configuratie (data), geen code.
 - De service role key nooit client-side.
 - **Kalklijn (`#C6F24E`) is nooit tekst- of randkleur op een lichte achtergrond.**
-- **De tekstkleur op een clubkleur wordt altijd berekend** (contrast), nooit hardcoded per club.
+- **Geen clubkleur in de UI**, en geen white-label-uitzonderingen per club: de club is
+  herkenbaar aan logo en naam (zie `docs/huisstijl.md`).
 
 ---
 
@@ -311,9 +327,11 @@ Begin elke fase met het lezen van `_progress.md` (idempotentie: wat al af is, sl
 | 0 | **Eerste stap:** Bart verplaatst `docs/claude-settings.json` naar `.claude/settings.json` (dat bestand kon niet op afstand worden aangemaakt; een `settings.json` in de root wordt niet gelezen). Daarna scaffold, Vitest, de infrastructuur (zie "Fase 0 — infrastructuur") en CI (build/lint/test) | Een lege app deployt naar Vercel en is gekoppeld aan `klassement-dev`. **Permissietest:** `git push --force --dry-run` triggert een vraag. |
 | 1 | Stamdata, fasemodel, `organisatie_lid` + `is_lid()`, RLS, audit-triggers, score-triggers | Isolatietests groen met 2 testorganisaties en alle rollen. Score- en strafschoppen-triggers getest. |
 | 2 | Beheer: organisatie (platformbeheerder), seizoenswizard, locaties/velden/speelmomenten, teams, spelers, CSV-import, huisstijl | Een testorganisatie zet zonder hulp een competitie met 2 klassen op |
-| 3 | Round-robin-generator, handmatige fase met import, ranglijsten en tiebreakers, toernooisjablonen, knockout met bewerkbare boom | **WAC-regressietest groen** (zie hieronder). Daarna stop je voor de demo aan externe organisatoren. |
-| 3b | **Huisstijl doorvoeren** (vóór de demo): tokens uit `docs/huisstijl.md` in `globals.css` en het Tailwind-theme, fonts via `next/font`, logo/favicon/PWA-icoon, de clubkleurfunctie in `lib/` met unit tests, beheer in Klassement-stijl, publieke kant in clubkleur. Vervangt de WAC-stijl en Geist. | Screenshots op 360 px en desktop van beheer en publiek, met een rode, een gele en een witte testclub. UX-akkoord van Bart. |
-| 4 | Scheidsrechter (token en login, live), aanvoerder, alle publieke pagina's | Een wedstrijd invoeren werkt de stand en de bracket direct correct bij. UX-akkoord van Bart. |
+| 3 | Round-robin-generator, handmatige fase met import, ranglijsten en tiebreakers, toernooisjablonen, knockout met bewerkbare boom | **WAC-regressietest groen** (zie hieronder). |
+| 3b | **Huisstijl doorvoeren** (vóór de demo): tokens uit `docs/huisstijl.md` in `globals.css` en het Tailwind-theme, fonts via `next/font`, logo/favicon/PWA-icoon, de clubkleurfunctie in `lib/` met unit tests, beheer in Klassement-stijl, publieke kant in clubkleur. Vervangt de WAC-stijl en Geist. | Afgerond in model "clubkleur" (commit `eb6b1b7`); wordt in 4a omgebouwd. |
+| 4a | **Ombouw huisstijl naar model 2** (eerste stap van Fase 4): publieke kop nachtblauw met Klassement-logo, clublogo en naam; kalklijn-tabstreep; knoppen en klassepillen nachtblauw; geen clubkleur in de UI; veld en vinkje voor de tweede kleur weg uit het beheer; voorbeeld op de huisstijlpagina bijgewerkt; `--club-tint`/`--club-streep` en bijbehorende code opgeruimd (`lib/clubkleur.ts` en de tests blijven) | Screenshots op 360 px van publiek en beheer met een club met logo, een club zonder logo en een lange naam. Build, lint en test groen. |
+| 4b | **Demo-organisatie:** een idempotent seed-script (op `klassement-dev`, nooit op productie) dat de organisatie `demo` aanmaakt met fictieve teams (met logo's), spelers, locatie en velden, een competitie in 2 klassen en een beker, deels gespeeld (uitslagen, doelpunten, kaarten). Alleen fictieve namen, geen echte personen. | Bart kan inloggen als beheerder van `demo` en alles doorklikken |
+| 4c | Scheidsrechter (token en login, live), aanvoerder, alle publieke pagina's, teampagina's met favoriet team en de popover bij het 3e bezoek | Een wedstrijd invoeren werkt de stand en de bracket direct correct bij. Favoriet werkt over sessies heen. UX-akkoord van Bart (screenshots 360 px). **Daarna stop je:** Bart test met de demo-organisatie en besluit over de volgende stap en de demo aan externe organisatoren. |
 | 5 | WAC-importscript, parallel draaien | Chokepoint. Standen, bekerstand en topscorers zijn exact gelijk aan de oude app. |
 | 6 | Eerste externe klant onboarden | De klant draait zelfstandig |
 
@@ -362,8 +380,9 @@ Controleer bij elke stap eerst wat al bestaat (idempotent). Verifieer de CLI-syn
    chat.
 6. **Upgraden naar Vercel Pro en Supabase Pro doet Bart zelf in het dashboard**, vlak voor de
    eerste betalende klant. Tot die tijd blijft alles gratis.
-7. **Mail en domein: niet in Fase 0, wel vóór Fase 4** (zodra anderen dan Bart moeten
-   inloggen). Tot die tijd volstaat de standaard-SMTP van Supabase, omdat Bart het enige
+7. **Mail en domein: pas nodig zodra anderen dan Bart moeten inloggen** (externe testers, het
+   WAC-bestuur, uiterlijk Fase 5). Fase 4 kan zonder: Bart test zelf, en de scheidsrechter werkt
+   ook via de token-link. Tot die tijd volstaat de standaard-SMTP van Supabase, omdat Bart het enige
    teamlid is. App-URL tot dan: `*.vercel.app`. Daarna registreert Bart het domein (Klassement,
    bijvoorbeeld `klassement.app` of `mijnklassement.nl`), maakt een Resend-account aan en voegt
    het domein toe. Claude Code geeft de exacte

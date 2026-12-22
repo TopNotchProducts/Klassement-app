@@ -160,7 +160,7 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
     tijd, veld); knoppen/keuzes nooit verbergen maar uitschakelen met reden (regel in CLAUDE.md).
 - [x] **Chokepoint 5: UX-akkoord van Bart op de toernooiconfiguratie** — akkoord gegeven op 2026-12-04
     (screenshots `docs/screenshots/fase-3/`, commit f60f842).
-- [ ] **STOP: demo aan externe organisatoren** (zie Fasering). Fase 4 pas starten na de demo en op verzoek van Bart.
+- [x] ~~STOP: demo aan externe organisatoren~~ — vervallen (2026-12-22): Bart bouwt eerst Fase 4 (incl. demo-organisatie).
 - Open punten voor later:
   - [x] Knockout verplaatsen alleen tussen vorige en volgende ronde (2026-12-04).
   - [x] `npm run types` hing op een bevestigingsvraag van de Supabase CLI; opgelost met `--yes`, types opnieuw gegenereerd.
@@ -176,6 +176,11 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
 - [x] Publiek: `/[org]` (route group `(publiek)`) in clubkleur: kop met logo, tabs Programma/Stand, LIVE-pil, eigen-teamrij (tint + streep), "via klassement". Volledige publieke pagina's volgen in Fase 4.
 - [x] Huisstijlpagina: clubkleur verplicht (kiezer of code), tweede kleur optioneel, voorbeeld + waarschuwing bij te lichte kleur.
 - [x] Screenshots `docs/screenshots/fase-3b/` (rood, geel, wit, wit + groen; 360 en desktop), geen overloop. Script: `scratchpad/e2e/huisstijl.mjs`.
-- [ ] **UX-akkoord van Bart op de huisstijl** ← WACHT OP BART
+- [x] ~~UX-akkoord op model "clubkleur"~~ — vervangen (2026-12-22): Bart koos model 2 "volledig Klassement"; ombouw in Fase 4a.
 - Bevinding voor Fase 4: conceptwedstrijden zijn via RLS publiek leesbaar (`using (true)`); de publieke pagina filtert ze nu weg. Een RLS-aanpassing is chokepoint 2 (diff tonen, akkoord vragen).
 
+
+## Fase 4 — gestart 2026-12-22 (volgorde 4a → 4b → 4c)
+- [ ] 4a Ombouw huisstijl naar model 2 → screenshots 360 px, WACHT OP AKKOORD vóór 4b
+- [ ] 4b Demo-organisatie (seed-script, alleen klassement-dev)
+- [ ] 4c Scheidsrechter, aanvoerder, publieke pagina's, teampagina + favoriet, popover → screenshots, STOP
