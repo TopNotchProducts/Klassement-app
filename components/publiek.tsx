@@ -7,7 +7,6 @@ import { rondeNaam } from "@/lib/knockout";
 import type { PubliekeWedstrijd, Team } from "@/lib/publiek";
 import type { StandGroep } from "@/lib/stand";
 import { FAVORIET_STREEP, LivePil } from "./club";
-import { initialen } from "./merk";
 
 export function Paneel({ titel, sub, children, className = "" }: { titel?: ReactNode; sub?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -35,98 +34,107 @@ export function PaginaTitel({ children, sub }: { children: ReactNode; sub?: Reac
   );
 }
 
-/** Teamlogo (met toestemming) of initialen; klein in lijsten, groot op de teampagina. */
-export function TeamLogo({ team, groot = false }: { team: Team | undefined; groot?: boolean }) {
-  const maat = groot ? "size-20 rounded-2xl text-xl" : "size-7 rounded-md text-[10px]";
-  if (team?.logo) {
-    // eslint-disable-next-line @next/next/no-img-element -- logo uit Supabase Storage, wisselend formaat
-    return <img src={team.logo} alt="" className={`${maat} shrink-0 border border-lijn bg-white object-contain p-0.5`} />;
-  }
-  return (
-    <span aria-hidden className={`${maat} inline-flex shrink-0 items-center justify-center bg-zaal font-bold text-leisteen`}>
-      {initialen(team?.naam ?? "?")}
-    </span>
-  );
-}
-
 const BIJZONDER: Partial<Record<PubliekeWedstrijd["status"], string>> = {
   afgelast: "bg-red-50 text-red-800",
   uitgesteld: "bg-orange-50 text-orange-900",
   gestaakt: "bg-red-50 text-red-800",
 };
 
-/** Programma of uitslagen per datum: tijd, teams (elk op een eigen regel), score of veld. */
+/** Programma of uitslagen per datum; binnen een datum per veld, op starttijd (zoals de zaal het speelt). */
 export function DagLijst({
   wedstrijden,
   teams,
-  label,
   basis,
   nieuwsteEerst = false,
   leeg,
+  titel,
+  meer,
 }: {
   wedstrijden: PubliekeWedstrijd[];
   teams: Map<string, Team>;
-  label?: (w: PubliekeWedstrijd) => string;
   basis: string;
   nieuwsteEerst?: boolean;
   leeg: string;
+  /** Eigen kop per datum (bijv. "Komende speeldag"); standaard de datum. */
+  titel?: (datum: string | null) => { titel: ReactNode; sub?: ReactNode };
+  meer?: ReactNode;
 }) {
   const datums = [...new Set(wedstrijden.map((w) => w.datum))].sort((a, b) => (a ?? "9999").localeCompare(b ?? "9999"));
   if (nieuwsteEerst) datums.reverse();
   if (datums.length === 0) return <LeegBericht>{leeg}</LeegBericht>;
   return (
     <>
-      {datums.map((d) => (
-        <Paneel key={d ?? "zonder"} titel={d ? datumKop(d) : "Nog geen datum"}>
-          <ul className="divide-y divide-lijn">
-            {wedstrijden
-              .filter((w) => w.datum === d)
-              .map((w) => (
-                <WedstrijdRij key={w.id} w={w} teams={teams} label={label?.(w)} basis={basis} />
+      {datums.map((d) => {
+        const vandaag = wedstrijden.filter((w) => w.datum === d);
+        const velden = [...new Set(vandaag.map((w) => w.veld))].sort((a, b) => (a ?? "~").localeCompare(b ?? "~", "nl", { numeric: true }));
+        const kop = titel?.(d) ?? { titel: d ? datumKop(d) : "Nog geen datum" };
+        return (
+          <Paneel key={d ?? "zonder"} titel={kop.titel} sub={kop.sub}>
+            <div className="flex flex-col gap-3">
+              {velden.map((v) => (
+                <div key={v ?? "geen"}>
+                  {velden.length > 1 || v ? <h3 className="mb-1 font-sans text-xs font-semibold tracking-wide text-leisteen uppercase">{v ?? "Veld nog onbekend"}</h3> : null}
+                  <ul className="divide-y divide-lijn">
+                    {vandaag
+                      .filter((w) => w.veld === v)
+                      .sort((a, b) => (a.starttijd ?? "99").localeCompare(b.starttijd ?? "99"))
+                      .map((w) => (
+                        <WedstrijdRij key={w.id} w={w} teams={teams} basis={basis} />
+                      ))}
+                  </ul>
+                </div>
               ))}
-          </ul>
-        </Paneel>
-      ))}
+            </div>
+            {meer}
+          </Paneel>
+        );
+      })}
     </>
   );
 }
 
-export function WedstrijdRij({ w, teams, label, basis }: { w: PubliekeWedstrijd; teams: Map<string, Team>; label?: string; basis: string }) {
+/**
+ * Eén wedstrijd: tijd | thuis · score (of "vs") · uit. Een vaste middenkolom, zodat de score in
+ * elke rij op dezelfde plek staat; lange namen kappen af op de beschikbare breedte.
+ */
+export function WedstrijdRij({ w, teams, basis, onder }: { w: PubliekeWedstrijd; teams: Map<string, Team>; basis: string; onder?: string }) {
+  const winnaar =
+    w.status === "bevestigd" && w.scoreThuis !== null ? (w.scoreThuis > w.scoreUit! ? w.thuis : w.scoreUit! > w.scoreThuis ? w.uit : w.strafschoppen) : null;
   const team = (id: string | null) =>
     id ? (
-      <Link href={`${basis}/teams/${id}`} className="flex min-w-0 items-center gap-2 hover:underline">
-        <TeamLogo team={teams.get(id)} />
+      <Link href={`${basis}/teams/${id}`} className={`flex min-w-0 items-center gap-1 hover:underline ${winnaar === id ? "font-bold text-nacht" : "font-medium"}`}>
         <span className="truncate">{teams.get(id)?.naam ?? "?"}</span>
+        {w.strafschoppen === id && <span className="shrink-0 text-[10px] font-normal text-leisteen">(n.s.)</span>}
       </Link>
     ) : (
-      <span className="text-leisteen">Nog onbekend</span>
+      <span className="truncate text-leisteen">Nog onbekend</span>
     );
-  const winnaar = w.status === "bevestigd" && w.scoreThuis !== null ? (w.scoreThuis > w.scoreUit! ? w.thuis : w.scoreUit! > w.scoreThuis ? w.uit : w.strafschoppen) : null;
+  const midden = BIJZONDER[w.status] ? (
+    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${BIJZONDER[w.status]}`}>{WEDSTRIJD_STATUS_TEKST[w.status].toLowerCase()}</span>
+  ) : w.scoreThuis !== null ? (
+    <span className={`cijfers rounded-md px-2 py-0.5 font-kop text-base font-bold whitespace-nowrap ${w.status === "bezig" ? "bg-nacht text-kalk" : "bg-zaal text-nacht"}`}>
+      {w.scoreThuis}–{w.scoreUit}
+    </span>
+  ) : (
+    <span className="text-xs text-leisteen">vs</span>
+  );
   return (
-    <li className="flex min-h-14 items-center gap-3 py-2">
-      <span className="w-11 shrink-0 text-sm text-leisteen tabular-nums">{w.starttijd ?? "–"}</span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className={winnaar && winnaar === w.thuis ? "font-semibold" : undefined}>{team(w.thuis)}</span>
-        <span className={winnaar && winnaar === w.uit ? "font-semibold" : undefined}>{team(w.uit)}</span>
-        {(label || w.veld) && <span className="text-xs text-leisteen">{[label, w.veld].filter(Boolean).join(" · ")}</span>}
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">
-        {w.status === "bezig" && <LivePil />}
-        {BIJZONDER[w.status] && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${BIJZONDER[w.status]}`}>{WEDSTRIJD_STATUS_TEKST[w.status]}</span>}
-        {w.scoreThuis !== null && (
-          <span className="cijfers flex flex-col items-end font-kop text-xl leading-tight font-bold text-nacht">
-            <span>{w.scoreThuis}</span>
-            <span>{w.scoreUit}</span>
-          </span>
-        )}
-        {w.strafschoppen && <span className="text-xs text-leisteen">n.s.</span>}
+    <li className="flex min-h-11 items-center gap-2 py-1.5 text-sm">
+      <span className="flex w-11 shrink-0 flex-col text-xs leading-tight text-leisteen tabular-nums">{w.status === "bezig" ? <LivePil /> : (w.starttijd ?? "–")}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_3.25rem_minmax(0,1fr)] items-center gap-x-1.5">
+          {team(w.thuis)}
+          <span className="flex justify-center">{midden}</span>
+          {team(w.uit)}
+        </span>
+        {onder && <span className="mt-0.5 truncate text-xs text-leisteen">{onder}</span>}
       </span>
     </li>
   );
 }
 
 /** Stand van één klasse/poule. Het favoriete team: kalklijn-tint met een nachtblauwe streep. */
-export function StandTabel({ groep, teams, favoriet, basis, uitgebreid = true }: { groep: StandGroep; teams: Map<string, Team>; favoriet: string | null; basis: string; uitgebreid?: boolean }) {
+export function StandTabel({ groep, favoriet, basis, uitgebreid = true }: { groep: StandGroep; favoriet: string | null; basis: string; uitgebreid?: boolean }) {
   return (
     <table className="w-full text-sm">
       <thead>
@@ -143,7 +151,7 @@ export function StandTabel({ groep, teams, favoriet, basis, uitgebreid = true }:
             </>
           )}
           <th className="w-9 py-1 text-right font-medium">+/-</th>
-          <th className="w-9 py-1 pr-1 text-right font-medium">P</th>
+          <th className="w-14 py-1 pr-1 text-right font-medium">P</th>
         </tr>
       </thead>
       <tbody>
@@ -153,8 +161,7 @@ export function StandTabel({ groep, teams, favoriet, basis, uitgebreid = true }:
             <tr key={r.teamId} className={`border-t border-lijn ${fav ? "bg-kalk-tint text-nacht" : ""}`} aria-current={fav ? "true" : undefined}>
               <td className={`py-2 pl-2 text-leisteen ${fav ? `${FAVORIET_STREEP} text-nacht` : ""}`}>{r.positie}</td>
               <td className="py-2">
-                <Link href={`${basis}/teams/${r.teamId}`} className={`flex min-w-0 items-center gap-2 hover:underline ${fav ? "font-semibold" : ""}`}>
-                  <TeamLogo team={teams.get(r.teamId)} />
+                <Link href={`${basis}/teams/${r.teamId}`} className={`flex min-w-0 hover:underline ${fav ? "font-semibold" : ""}`}>
                   <span className="truncate">{r.naam}</span>
                 </Link>
               </td>
@@ -170,9 +177,13 @@ export function StandTabel({ groep, teams, favoriet, basis, uitgebreid = true }:
                 </>
               )}
               <td className="py-2 text-right">{r.saldo > 0 ? `+${r.saldo}` : r.saldo}</td>
-              <td className="py-2 pr-1 text-right font-kop text-base font-bold">
+              <td className="py-2 pr-1 text-right font-kop text-base font-bold whitespace-nowrap">
+                {r.correctie !== 0 && (
+                  <span className={`mr-1 font-sans text-xs font-semibold ${r.correctie < 0 ? "text-red-700" : "text-kalk-donker"}`} title="Puntencorrectie">
+                    {r.correctie > 0 ? `+${r.correctie}` : r.correctie}
+                  </span>
+                )}
                 {r.punten}
-                {r.correctie !== 0 && <span className="ml-0.5 align-super text-[10px] font-normal text-leisteen">*</span>}
               </td>
             </tr>
           );
@@ -215,8 +226,7 @@ export function Boom({ wedstrijden, naam: bracketNaam, teams, basis }: { wedstri
         return (
           <div key={kant} className="flex items-center justify-between gap-2 border-t border-lijn py-1.5 first-of-type:border-t-0">
             {id ? (
-              <Link href={`${basis}/teams/${id}`} className={`flex min-w-0 items-center gap-2 hover:underline ${winnaar(w) === id ? "font-semibold" : ""}`}>
-                <TeamLogo team={teams.get(id)} />
+              <Link href={`${basis}/teams/${id}`} className={`flex min-w-0 hover:underline ${winnaar(w) === id ? "font-bold text-nacht" : ""}`}>
                 <span className="truncate">{teams.get(id)?.naam}</span>
               </Link>
             ) : (

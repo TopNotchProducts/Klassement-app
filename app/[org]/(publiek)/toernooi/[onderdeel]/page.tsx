@@ -42,7 +42,7 @@ export default async function Toernooi({ params }: PageProps<"/[org]/toernooi/[o
         ) : (
           (standen.get(f.id)?.groepen ?? []).map((g) => (
             <Paneel key={`${f.id}-${g.pouleId}`} titel={g.pouleId ? (g.naam === "Alle teams" ? "Ranglijst" : g.naam) : "Ranglijst"}>
-              <StandTabel groep={g} teams={teams} favoriet={fav} basis={basis} uitgebreid={false} />
+              <StandTabel groep={g} favoriet={fav} basis={basis} uitgebreid={false} />
             </Paneel>
           ))
         ),

@@ -224,6 +224,11 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
     ingelogde leden (voorstel) of publiek. Na akkoord:
     migratie + isolatietest + aanvoerder-UI (spelerslijst vooraf per wedstrijd; scheidsrechter kiest dan uit
     die lijst) + koppeling team bij "Leden".
+- [x] Ronde 2 UX 4c (2026-12-22, feedback Bart): geen teamlogo's (teams hebben geen logo, alleen de club; ook uit
+    de demo), wedstrijd op één regel zoals in de WAC-app (tijd · thuis · score/vs · uit, afgekapt) per datum en
+    veld; publieke stand toont de aftrek als getal (-3) i.p.v. *; popover in nachtblauw met kalklijn-accenten.
+    RLS-voorstel herzien: aanvoerder gekoppeld aan zijn speler (team volgt uit de selectie, die al uniek is per
+    seizoen), spelerslijst niet publiek (wel bewaard voor statistieken). e2e opnieuw groen, screenshots vervangen.
 - [ ] **UX-akkoord van Bart op 4c** (screenshots 360 px) ← WACHT OP BART. Daarna STOP: Bart test met de demo.
 - Bekend: Next logt bij `/`, `/[org]/beheer` en `/[org]/scheidsrechter` "Date.now() while prerendering" vanuit
   supabase-js (sessie laden); de pagina's werken. Bestond al bij `/`.

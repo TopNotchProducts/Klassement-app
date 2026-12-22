@@ -13,7 +13,6 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
   const club = await laadClub(org);
   const zoek = await searchParams;
   const fav = await favoriet(club);
-  const teams = new Map(club.teams.map((t) => [t.id, t]));
   const fasen = club.onderdelen.filter((o) => o.vorm === "competitie").flatMap((o) => o.fasen.filter((f) => f.type !== "knockout").map((f) => ({ ...f, onderdeel: o })));
   const klassen = fasen.flatMap((f) => f.poules.map((p) => ({ ...p, faseId: f.id })));
   const gekozen = typeof zoek.k === "string" && klassen.some((k) => k.id === zoek.k) ? zoek.k : null;
@@ -34,13 +33,13 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
       {zichtbaar.length === 0 && <LeegBericht>Er is nog geen stand.</LeegBericht>}
       {zichtbaar.map((g) => (
         <Paneel key={`${g.fase.id}-${g.pouleId}`} titel={g.pouleId ? g.naam : g.fase.onderdeel.naam}>
-          <StandTabel groep={g} teams={teams} favoriet={fav} basis={`/${org}`} />
+          <StandTabel groep={g} favoriet={fav} basis={`/${org}`} />
         </Paneel>
       ))}
       {zichtbaar.length > 0 && (
         <p className="text-sm text-leisteen">
           G = gespeeld, W = gewonnen, GL = gelijk, V = verloren, +/- = doelsaldo, P = punten. Bij gelijke punten beslist eerst {zinVan(tiebreakers)}.
-          {groepen.some((g) => g.regels.some((r) => r.correctie !== 0)) && " * Inclusief puntencorrectie."}
+          {groepen.some((g) => g.regels.some((r) => r.correctie !== 0)) && " Een getal voor de punten (bijvoorbeeld -3) is puntenaftrek; die is al verrekend."}
         </p>
       )}
     </>

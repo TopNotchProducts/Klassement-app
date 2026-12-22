@@ -1,4 +1,4 @@
-// Demo-organisatie `demo` op klassement-dev (NOOIT op productie): fictieve teams met logo's,
+// Demo-organisatie `demo` op klassement-dev (NOOIT op productie): een clublogo, fictieve teams,
 // spelers, locatie en velden, een competitie in 2 klassen en een beker (poules → knockout),
 // deels gespeeld (uitslagen, doelpunten, kaarten). Alleen fictieve namen.
 //
@@ -51,26 +51,26 @@ const doelpunten = () => kies([0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 5, 6]);
 const CLUB = { naam: "Zaalvoetbal Demostad", logo: { vorm: "schild", patroon: "band", kleuren: ["#1F6F4A", "#FFFFFF"] } } as const;
 
 type Logo = { vorm: "rond" | "schild"; patroon: "strepen" | "helft" | "band" | "sjerp" | "kwart" | "ring"; kleuren: readonly [string, string] };
-const TEAMS: { naam: string; logo: Logo }[][] = [
+const TEAMS: { naam: string }[][] = [
   [
-    { naam: "Café De Kromme Hoek", logo: { vorm: "schild", patroon: "strepen", kleuren: ["#B3202A", "#FFFFFF"] } },
-    { naam: "Bouwbedrijf Van Damme", logo: { vorm: "rond", patroon: "helft", kleuren: ["#F2A900", "#1C1C1C"] } },
-    { naam: "FC Zwaluwstraat", logo: { vorm: "schild", patroon: "sjerp", kleuren: ["#1E4FA0", "#FFFFFF"] } },
-    { naam: "De Witte Brug", logo: { vorm: "rond", patroon: "ring", kleuren: ["#FFFFFF", "#2B2B2B"] } },
-    { naam: "Autobedrijf Stokman", logo: { vorm: "schild", patroon: "kwart", kleuren: ["#E35205", "#1B3A6B"] } },
-    { naam: "Bakkerij Korrel", logo: { vorm: "rond", patroon: "band", kleuren: ["#7A4B2A", "#F3D9A4"] } },
-    { naam: "Sportcafé Het Doel", logo: { vorm: "schild", patroon: "helft", kleuren: ["#0B7A3B", "#F4E04D"] } },
-    { naam: "Installatie Vonk", logo: { vorm: "rond", patroon: "sjerp", kleuren: ["#5B2C83", "#F7C948"] } },
+    { naam: "Café De Kromme Hoek" },
+    { naam: "Bouwbedrijf Van Damme" },
+    { naam: "FC Zwaluwstraat" },
+    { naam: "De Witte Brug" },
+    { naam: "Autobedrijf Stokman" },
+    { naam: "Bakkerij Korrel" },
+    { naam: "Sportcafé Het Doel" },
+    { naam: "Installatie Vonk" },
   ],
   [
-    { naam: "De Oude Molen", logo: { vorm: "schild", patroon: "ring", kleuren: ["#3A5F0B", "#E8E1C4"] } },
-    { naam: "Fietsplaza Noord", logo: { vorm: "rond", patroon: "strepen", kleuren: ["#0077B6", "#FFFFFF"] } },
-    { naam: "Snackbar 't Hoekje", logo: { vorm: "schild", patroon: "band", kleuren: ["#D62828", "#FCBF49"] } },
-    { naam: "Dynamo Demostad", logo: { vorm: "rond", patroon: "kwart", kleuren: ["#111111", "#C8102E"] } },
-    { naam: "Schildersbedrijf Kwast", logo: { vorm: "schild", patroon: "sjerp", kleuren: ["#2A9D8F", "#264653"] } },
-    { naam: "Real Lindeplein", logo: { vorm: "rond", patroon: "helft", kleuren: ["#FFFFFF", "#6A0DAD"] } },
-    { naam: "Kapsalon Knip", logo: { vorm: "schild", patroon: "kwart", kleuren: ["#FF6F91", "#2E2E2E"] } },
-    { naam: "Groentehal Vers", logo: { vorm: "rond", patroon: "band", kleuren: ["#4CAF50", "#FFFFFF"] } },
+    { naam: "De Oude Molen" },
+    { naam: "Fietsplaza Noord" },
+    { naam: "Snackbar 't Hoekje" },
+    { naam: "Dynamo Demostad" },
+    { naam: "Schildersbedrijf Kwast" },
+    { naam: "Real Lindeplein" },
+    { naam: "Kapsalon Knip" },
+    { naam: "Groentehal Vers" },
   ],
 ];
 
@@ -200,14 +200,13 @@ async function main() {
       "speelmoment",
     );
 
-    console.log("Teams, logo's, spelers en selecties");
+    console.log("Teams, spelers en selecties");
     const teamIds: string[][] = [];
     const spelersVan = new Map<string, string[]>();
     for (const klasse of TEAMS) {
       const ids: string[] = [];
       for (const t of klasse) {
         const team = ok(await db.from("team").insert({ ...O, naam: t.naam }).select("id").single(), "team");
-        ok(await db.from("team").update({ foto_url: await uploadLogo(`${org.id}/team-${team.id}.png`, t.logo), foto_toestemming: true }).eq("id", team.id), "teamlogo");
         const nummers = [...new Set(Array.from({ length: 20 }, () => 1 + Math.floor(kans() * 30)))].slice(0, 8);
         const spelers = ok(
           await db

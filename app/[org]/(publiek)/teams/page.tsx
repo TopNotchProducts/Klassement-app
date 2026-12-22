@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { laadClub } from "@/lib/publiek";
-import { LeegBericht, PaginaTitel, Paneel, TeamLogo } from "@/components/publiek";
+import { LeegBericht, PaginaTitel, Paneel } from "@/components/publiek";
 
 export const metadata: Metadata = { title: "Teams" };
 
@@ -28,8 +28,7 @@ export default async function Teams({ params }: PageProps<"/[org]/teams">) {
           <ul className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
             {[...g.teams].sort((a, b) => a.naam.localeCompare(b.naam, "nl")).map((t) => (
               <li key={t.id}>
-                <Link href={`/${org}/teams/${t.id}`} className="flex min-h-12 items-center gap-3 border-b border-lijn py-2 hover:bg-zaal">
-                  <TeamLogo team={t} />
+                <Link href={`/${org}/teams/${t.id}`} className="flex min-h-12 items-center border-b border-lijn py-2 hover:bg-zaal">
                   <span className="truncate font-medium">{t.naam}</span>
                 </Link>
               </li>

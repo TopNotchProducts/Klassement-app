@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { faseIds, labels, laadClub, vandaag, wedstrijden } from "@/lib/publiek";
+import { faseIds, laadClub, vandaag, wedstrijden } from "@/lib/publiek";
 import { LiveVerversen } from "@/components/publiek-client";
 import { DagLijst, PaginaTitel } from "@/components/publiek";
 import { kiesOnderdeel, OnderdeelPillen } from "../onderdeel-pillen";
@@ -20,7 +20,7 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
       <LiveVerversen actief={lijst.some((w) => w.status === "bezig")} />
       <PaginaTitel>Programma</PaginaTitel>
       <OnderdeelPillen club={club} pad={`/${org}/programma`} gekozen={gekozen} />
-      <DagLijst wedstrijden={lijst} teams={new Map(club.teams.map((t) => [t.id, t]))} label={labels(club)} basis={`/${org}`} leeg="Er staan geen wedstrijden meer gepland." />
+      <DagLijst wedstrijden={lijst} teams={new Map(club.teams.map((t) => [t.id, t]))} basis={`/${org}`} leeg="Er staan geen wedstrijden meer gepland." />
     </>
   );
 }

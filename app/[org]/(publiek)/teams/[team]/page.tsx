@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { favoriet, faseIds, labels, laadClub, vandaag, wedstrijden } from "@/lib/publiek";
 import { laadStand } from "@/lib/stand";
-import { Paneel, TeamLogo, WedstrijdRij } from "@/components/publiek";
+import { Paneel, WedstrijdRij } from "@/components/publiek";
 import type { PubliekeWedstrijd } from "@/lib/publiek";
 import { wisFavoriet, zetFavoriet } from "../../acties";
 
@@ -46,8 +46,11 @@ export default async function TeamPagina({ params }: PageProps<"/[org]/teams/[te
 
   return (
     <>
-      <section className="flex items-center gap-4">
-        <TeamLogo team={team} groot />
+      {team.foto && (
+        // eslint-disable-next-line @next/next/no-img-element -- teamfoto uit Supabase Storage (alleen met toestemming)
+        <img src={team.foto} alt={`Teamfoto ${team.naam}`} className="aspect-[3/2] w-full rounded-2xl border border-lijn object-cover" />
+      )}
+      <section>
         <div className="min-w-0">
           <h1 className="text-2xl leading-tight break-words text-nacht">{team.naam}</h1>
           {klasse && (
@@ -85,7 +88,7 @@ export default async function TeamPagina({ params }: PageProps<"/[org]/teams/[te
           ) : (
             <ul className="divide-y divide-lijn">
               {deel.lijst.map((w) => (
-                <WedstrijdRij key={w.id} w={w} teams={teams} label={[kortDatum(w), label(w)].filter(Boolean).join(" · ")} basis={basis} />
+                <WedstrijdRij key={w.id} w={w} teams={teams} onder={[kortDatum(w), label(w), w.veld].filter(Boolean).join(" · ")} basis={basis} />
               ))}
             </ul>
           )}

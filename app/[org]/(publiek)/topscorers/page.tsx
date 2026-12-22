@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { faseIds, laadClub, topscorers } from "@/lib/publiek";
-import { LeegBericht, PaginaTitel, Paneel, TeamLogo } from "@/components/publiek";
+import { LeegBericht, PaginaTitel, Paneel } from "@/components/publiek";
 import { kiesOnderdeel, OnderdeelPillen } from "../onderdeel-pillen";
 
 export const metadata: Metadata = { title: "Topscorers" };
@@ -30,9 +30,8 @@ export default async function Topscorers({ params, searchParams }: PageProps<"/[
                   <span className="w-6 shrink-0 text-sm text-leisteen tabular-nums">{posities[i]}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{s.naam}</span>
-                    <Link href={`/${org}/teams/${s.teamId}`} className="flex min-w-0 items-center gap-1.5 text-sm text-leisteen hover:underline">
-                      <TeamLogo team={teams.get(s.teamId)} />
-                      <span className="truncate">{teams.get(s.teamId)?.naam}</span>
+                    <Link href={`/${org}/teams/${s.teamId}`} className="block truncate text-sm text-leisteen hover:underline">
+                      {teams.get(s.teamId)?.naam}
                     </Link>
                   </span>
                   <span className="cijfers font-kop text-2xl font-bold text-nacht">{s.doelpunten}</span>

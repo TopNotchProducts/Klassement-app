@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { datumKop } from "@/lib/fase";
-import { faseIds, labels, laadClub, vandaag, wedstrijden } from "@/lib/publiek";
+import { faseIds, laadClub, vandaag, wedstrijden } from "@/lib/publiek";
 import { LiveVerversen } from "@/components/publiek-client";
-import { LeegBericht, Paneel, WedstrijdRij } from "@/components/publiek";
+import { DagLijst, LeegBericht, Paneel } from "@/components/publiek";
 
 export async function generateMetadata({ params }: PageProps<"/[org]">): Promise<Metadata> {
   const { org } = await params;
@@ -20,7 +20,6 @@ export default async function Overzicht({ params }: PageProps<"/[org]">) {
   const komend = alle.find((w) => w.datum! >= nu && w.status !== "bevestigd")?.datum ?? null;
   const vorige = [...alle].reverse().find((w) => w.datum! < nu && ["bevestigd", "gestaakt"].includes(w.status))?.datum ?? null;
   const teams = new Map(club.teams.map((t) => [t.id, t]));
-  const label = labels(club);
   const { data: nieuws } = await club.supabase.from("nieuws").select("id, titel, datum").eq("organisatie_id", club.organisatie.id).order("datum", { ascending: false }).limit(1);
 
   return (
@@ -30,18 +29,19 @@ export default async function Overzicht({ params }: PageProps<"/[org]">) {
       {[vorige, komend]
         .filter((d): d is string => !!d)
         .map((d) => (
-          <Paneel key={d} titel={d === komend ? (d === nu ? "Vandaag" : "Komende speeldag") : "Laatste uitslagen"} sub={datumKop(d)}>
-            <ul className="divide-y divide-lijn">
-              {alle
-                .filter((w) => w.datum === d)
-                .map((w) => (
-                  <WedstrijdRij key={w.id} w={w} teams={teams} label={label(w)} basis={basis} />
-                ))}
-            </ul>
-            <Link href={d === komend ? `${basis}/programma` : `${basis}/uitslagen`} className="mt-2 inline-flex min-h-11 items-center text-kalk-donker underline">
-              {d === komend ? "Het hele programma" : "Alle uitslagen"}
-            </Link>
-          </Paneel>
+          <DagLijst
+            key={d}
+            wedstrijden={alle.filter((w) => w.datum === d)}
+            teams={teams}
+            basis={basis}
+            leeg=""
+            titel={() => ({ titel: d === komend ? (d === nu ? "Vandaag" : "Komende speeldag") : "Laatste uitslagen", sub: datumKop(d) })}
+            meer={
+              <Link href={d === komend ? `${basis}/programma` : `${basis}/uitslagen`} className="mt-2 inline-flex min-h-11 items-center text-kalk-donker underline">
+                {d === komend ? "Het hele programma" : "Alle uitslagen"}
+              </Link>
+            }
+          />
         ))}
       {nieuws?.[0] && (
         <Paneel titel="Nieuws" sub={datumKop(nieuws[0].datum)}>

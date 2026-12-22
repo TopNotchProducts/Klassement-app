@@ -163,7 +163,7 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
 | `platform_beheerder` (Bart) | Organisaties aanmaken, support, alles inzien (tabel `platform_beheerder`; telt in `is_lid()` als lid van elke organisatie) |
 | `beheerder` (bestuur) | Alles binnen de eigen organisatie |
 | `scheidsrechter` | **Alleen ingelogd** (geen link zonder login): alle wedstrijden van de organisatie zien, uitslag invoeren en altijd achteraf kunnen aanpassen. Geen vaste toewijzing. |
-| `aanvoerder` | Hoort per seizoen bij één team. Spelerslijst vooraf per wedstrijd (alleen aanvoerder of beheerder wijzigt), optioneel per organisatie. Blokkeert nooit een wedstrijd. |
+| `aanvoerder` | Een speler met een login; zijn team volgt uit de selectie van het seizoen (een speler zit per seizoen in één team). Spelerslijst vooraf per wedstrijd (alleen aanvoerder of beheerder wijzigt), optioneel per organisatie. Blokkeert nooit een wedstrijd. |
 | Publiek | Lezen, zonder login |
 
 Leden staan in `organisatie_lid (user_id, organisatie_id, rol)`. Een gebruiker kan lid zijn
@@ -280,12 +280,13 @@ van meerdere organisaties.
 - **Scheidsrechter:** live invoer, grote tikvlakken, een eigen weergave zonder navigatie,
   standaard de wedstrijden van vandaag. Klaar in minder dan 2 minuten.
 - **Publiek:**
-  - programma en uitslagen per veld;
+  - programma en uitslagen per datum en veld, per wedstrijd op één regel: tijd · thuis · score of
+    "vs" · uit (namen afkappen). **Teams hebben geen logo**: alleen de club; teams tonen alleen hun naam;
   - standen met de tiebreakers in gewone taal;
   - topscorers;
   - toernooipagina's: ranglijst en brackets, met placeholders voor toekomstige rondes;
   - teams met foto, nieuws, historie;
-  - **teampagina** per team (naam, logo/foto, klasse, stand-positie, programma en uitslagen van
+  - **teampagina** per team (naam, teamfoto alleen met toestemming, klasse, stand-positie, programma en uitslagen van
     dat team, selectie zonder verborgen spelers) met een knop **"Favoriet team"**.
   - Mobile-first, zonder login.
 - **Favoriet team (zonder account):**
@@ -335,7 +336,7 @@ Begin elke fase met het lezen van `_progress.md` (idempotentie: wat al af is, sl
 | 3 | Round-robin-generator, handmatige fase met import, ranglijsten en tiebreakers, toernooisjablonen, knockout met bewerkbare boom | **WAC-regressietest groen** (zie hieronder). |
 | 3b | **Huisstijl doorvoeren** (vóór de demo): tokens uit `docs/huisstijl.md` in `globals.css` en het Tailwind-theme, fonts via `next/font`, logo/favicon/PWA-icoon, de clubkleurfunctie in `lib/` met unit tests, beheer in Klassement-stijl, publieke kant in clubkleur. Vervangt de WAC-stijl en Geist. | Afgerond in model "clubkleur" (commit `eb6b1b7`); wordt in 4a omgebouwd. |
 | 4a | **Ombouw huisstijl naar model 2** (eerste stap van Fase 4): publieke kop nachtblauw met Klassement-logo, clublogo en naam; kalklijn-tabstreep; knoppen en klassepillen nachtblauw; geen clubkleur in de UI; veld en vinkje voor de tweede kleur weg uit het beheer; voorbeeld op de huisstijlpagina bijgewerkt; `--club-tint`/`--club-streep` en bijbehorende code opgeruimd (`lib/clubkleur.ts` en de tests blijven) | Screenshots op 360 px van publiek en beheer met een club met logo, een club zonder logo en een lange naam. Build, lint en test groen. |
-| 4b | **Eerst een correctie op 4a:** de clubkleurkiezer (schakelaar, kiezer, kleurcode) verdwijnt uit `beheer/huisstijl` en de bijbehorende action; de pagina heet voortaan "Clubgegevens" (naam + logo). De kolom `kleur_primair` en `lib/clubkleur.ts` blijven ongemoeid, maar worden nergens gelezen of geschreven; ook geen clubkleur in de chip van de beheerkop. **Daarna de demo-organisatie:** een idempotent seed-script (op `klassement-dev`, nooit op productie) dat de organisatie `demo` aanmaakt met fictieve teams (met logo's), spelers, locatie en velden, een competitie in 2 klassen en een beker, deels gespeeld (uitslagen, doelpunten, kaarten). Alleen fictieve namen, geen echte personen. | Bart kan inloggen als beheerder van `demo` en alles doorklikken |
+| 4b | **Eerst een correctie op 4a:** de clubkleurkiezer (schakelaar, kiezer, kleurcode) verdwijnt uit `beheer/huisstijl` en de bijbehorende action; de pagina heet voortaan "Clubgegevens" (naam + logo). De kolom `kleur_primair` en `lib/clubkleur.ts` blijven ongemoeid, maar worden nergens gelezen of geschreven; ook geen clubkleur in de chip van de beheerkop. **Daarna de demo-organisatie:** een idempotent seed-script (op `klassement-dev`, nooit op productie) dat de organisatie `demo` aanmaakt met fictieve teams (zonder logo: alleen de club heeft een logo), spelers, locatie en velden, een competitie in 2 klassen en een beker, deels gespeeld (uitslagen, doelpunten, kaarten). Alleen fictieve namen, geen echte personen. | Bart kan inloggen als beheerder van `demo` en alles doorklikken |
 | 4c | Scheidsrechter (alleen ingelogd, live), aanvoerder, alle publieke pagina's, teampagina's met favoriet team en de popover bij het 3e bezoek | Een wedstrijd invoeren werkt de stand en de bracket direct correct bij. Favoriet werkt over sessies heen. UX-akkoord van Bart (screenshots 360 px). **Daarna stop je:** Bart test met de demo-organisatie en besluit over de volgende stap en de demo aan externe organisatoren. |
 | 5 | WAC-importscript, parallel draaien | Chokepoint. Standen, bekerstand en topscorers zijn exact gelijk aan de oude app. |
 | 6 | Eerste externe klant onboarden | De klant draait zelfstandig |

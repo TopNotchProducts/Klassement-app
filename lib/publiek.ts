@@ -31,7 +31,8 @@ export interface Onderdeel {
 export interface Team {
   id: string;
   naam: string;
-  logo: string | null;
+  /** Teamfoto, alleen met toestemming. Teams hebben geen logo; alleen de club. */
+  foto: string | null;
 }
 
 export const vandaag = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(new Date());
@@ -74,8 +75,8 @@ export const laadClub = cache(async (slug: string) => {
             })),
         }))
     : [];
-  // Een teamfoto of -logo alleen met toestemming.
-  const teams: Team[] = (teamRijen ?? []).map((t) => ({ id: t.id, naam: t.naam, logo: t.foto_toestemming ? t.foto_url : null }));
+  // Een teamfoto alleen met toestemming.
+  const teams: Team[] = (teamRijen ?? []).map((t) => ({ id: t.id, naam: t.naam, foto: t.foto_toestemming ? t.foto_url : null }));
   return { supabase, organisatie, seizoen: seizoen ? { id: seizoen.id, naam: seizoen.naam } : null, onderdelen, teams };
 });
 
