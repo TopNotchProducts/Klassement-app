@@ -36,7 +36,7 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
                   <form action={wijzigKlasse} className="flex flex-col gap-2">
                     <ActieVelden {...av} id={p.id} />
                     <Invoer label="Naam" name="naam" defaultValue={p.naam} required />
-                    <Knop soort="secundair" className="sm:self-start">
+                    <Knop className="sm:self-start">
                       Opslaan
                     </Knop>
                   </form>

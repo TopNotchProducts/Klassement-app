@@ -271,6 +271,21 @@ async function main() {
     console.log("Gespeelde wedstrijden (tot vandaag)");
     await speel([compFase.id, groep.id], spelersVan, O.organisatie_id);
 
+    // Voorbeeld van een spelerslijst (aanvoerder): bij de eerste wedstrijd van de eerstvolgende speeldag geeft
+    // het thuisteam 6 spelers door; de scheidsrechter ziet die dan bovenaan.
+    const volgende = ok(
+      await db.from("wedstrijd").select("id, thuis_team_id").eq("fase_id", compFase.id).eq("status", "gepland").gte("datum", VANDAAG).order("datum").order("starttijd").limit(1),
+      "volgende wedstrijd",
+    )[0];
+    if (volgende?.thuis_team_id) {
+      ok(
+        await db.from("spelerslijst").insert(
+          spelersVan.get(volgende.thuis_team_id)!.slice(0, 6).map((speler_id) => ({ ...O, wedstrijd_id: volgende.id, team_id: volgende.thuis_team_id!, speler_id })),
+        ),
+        "spelerslijst",
+      );
+    }
+
     // Voorbeeld van puntenaftrek in de competitie.
     const snackbar = ok(await db.from("inschrijving").select("id").eq("poule_id", klassen[1].id).eq("team_id", teamIds[1][2]).single(), "inschrijving snackbar");
     ok(await db.from("punt_correctie").insert({ ...O, inschrijving_id: snackbar.id, punten: -3, reden: "Niet opgekomen op 24 november" }), "puntaftrek");

@@ -154,7 +154,7 @@ export default async function Stand({ params, searchParams }: PageProps<"/[org]/
                       />
                     </label>
                   ))}
-                  <Knop soort="secundair" className="sm:self-start">
+                  <Knop className="sm:self-start">
                     Loting vastleggen
                   </Knop>
                 </form>

@@ -1,15 +1,12 @@
--- ============================================================================
--- VOORSTEL (Fase 4c) — NOG NIET TOEGEPAST. Chokepoint 2: RLS-wijzigingen alleen
--- met akkoord van Bart. Na akkoord wordt dit
--- supabase/migrations/2026122212xxxx_aanvoerder_spelerslijst_concept.sql,
--- samen met een isolatietest, de aanvoerder-UI en `npm run types`.
+-- Fase 4c: aanvoerder, spelerslijst per wedstrijd, conceptwedstrijden niet publiek.
+-- Akkoord Bart op het voorstel (docs/voorstel-rls-4c.sql) op 2026-12-23 (chokepoint 2).
 --
--- 1. Aanvoerder: gekoppeld aan zijn speler; het team volgt uit de selectie van het seizoen.
--- 2. Spelerslijst vooraf: per wedstrijd en team welke spelers meedoen. De
---    scheidsrechter kiest dan uit die lijst; zonder lijst uit de hele selectie
---    (blokkeert nooit een wedstrijd).
--- 3. Conceptwedstrijden niet meer publiek leesbaar (bevinding uit Fase 3b).
--- ============================================================================
+-- 1. Aanvoerder: een lid met rol aanvoerder, gekoppeld aan zijn speler; het team volgt uit de
+--    selectie van het seizoen (een speler zit per seizoen in één team).
+-- 2. Spelerslijst vooraf: per wedstrijd en team welke spelers meedoen. Niet publiek, wel bewaard
+--    (voor latere statistieken). De scheidsrechter kiest dan uit die lijst; zonder lijst uit de
+--    hele selectie (blokkeert nooit een wedstrijd).
+-- 3. Conceptwedstrijden alleen leesbaar voor de beheerder.
 
 -- 1. Aanvoerder = een speler met een login ----------------------------------
 -- Een speler zit per seizoen in één team (bestaat al: selectie unique
@@ -83,6 +80,12 @@ as $$
 declare
   w record;
 begin
+  -- Geen rechten op dit team? Dan geen inhoudelijke foutmelding (die zou iets verraden over
+  -- een andere organisatie); RLS weigert de rij daarna.
+  if tg_op = 'INSERT' and not public.is_aanvoerder_van(new.organisatie_id, new.wedstrijd_id, new.team_id) then
+    return new;
+  end if;
+
   select wd.thuis_team_id, wd.uit_team_id, wd.status, o.seizoen_id into w
   from public.wedstrijd wd
   join public.fase f on f.id = wd.fase_id

@@ -34,7 +34,7 @@ export function moetVragen({ bezoek, favoriet, gevraagd }: { bezoek: string | un
 /** Tweede padsegment waarop géén bezoek geteld wordt (niet-publieke delen van een club). */
 const NIET_PUBLIEK = new Set(["beheer", "scheidsrechter", "aanvoerder"]);
 /** Eerste padsegmenten die geen club zijn. */
-const GEEN_CLUB = new Set(["_next", "login", "platform", "auth", "uitloggen", "api", "manifest.webmanifest", "icon.svg", "apple-icon.png"]);
+const GEEN_CLUB = new Set(["_next", "login", "platform", "auth", "uitloggen", "api", "s", "manifest.webmanifest", "icon.svg", "apple-icon.png"]);
 
 /** De club-slug als dit pad een publieke clubpagina is, anders null. */
 export function publiekeClub(pad: string): string | null {

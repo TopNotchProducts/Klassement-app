@@ -156,7 +156,7 @@ export default async function SeizoenPagina({ params, searchParams }: PageProps<
                 </option>
               ))}
             </Keuze>
-            <Knop soort="secundair">Opslaan</Knop>
+            <Knop>Opslaan</Knop>
           </form>
         </Kaart>
       </div>

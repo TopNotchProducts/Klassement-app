@@ -538,3 +538,19 @@ export async function verwijderCorrectie(formData: FormData) {
   klaar();
   terugMet(pad, "ok", "De correctie is verwijderd.");
 }
+
+/** Scheidsrechterslink van een wedstrijd (reserve, zonder inloggen): maken, of vervangen (de oude link werkt dan niet meer). */
+export async function scheidsrechterLink(formData: FormData) {
+  const { supabase, organisatie, pad, klaar } = await beheerActie(formData);
+  const id = tekst(formData, "id");
+  const { data: w } = await supabase.from("wedstrijd").select("id").eq("id", id).eq("organisatie_id", organisatie.id).maybeSingle();
+  if (!w) terugMet(pad, "fout", "Wedstrijd niet gevonden.");
+  if (vinkje(formData, "vervang")) {
+    const { error } = await supabase.from("wedstrijd_token").delete().eq("wedstrijd_id", id);
+    if (error) terugMet(pad, "fout", foutmelding(error));
+  }
+  const { error } = await supabase.from("wedstrijd_token").upsert({ wedstrijd_id: id, organisatie_id: organisatie.id }, { onConflict: "wedstrijd_id", ignoreDuplicates: true });
+  if (error) terugMet(pad, "fout", foutmelding(error));
+  klaar();
+  terugMet(pad, "ok", vinkje(formData, "vervang") ? "Er is een nieuwe scheidsrechterslink; de oude werkt niet meer." : "De scheidsrechterslink is klaar. Stuur hem alleen naar de scheidsrechter.");
+}

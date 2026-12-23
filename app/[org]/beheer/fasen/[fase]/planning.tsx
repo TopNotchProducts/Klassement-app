@@ -64,7 +64,7 @@ export function Speelschema({
             <div className="min-w-0 flex-1 sm:max-w-xs">
               <Invoer label="Eerste speeldag" name="van" type="date" required defaultValue={planning.begindatum ?? standaardBegin} />
             </div>
-            <Knop soort="secundair">Opslaan</Knop>
+            <Knop>Opslaan</Knop>
           </form>
           <div>
             <h3 className="text-sm font-medium text-inkt">Geen wedstrijden op</h3>
@@ -149,7 +149,7 @@ export function Speelschema({
                   </span>
                 </span>
               </label>
-              <Knop soort="secundair">Opslaan</Knop>
+              <Knop>Opslaan</Knop>
             </form>
           )}
         </div>

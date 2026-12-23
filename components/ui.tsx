@@ -43,7 +43,7 @@ export function KlapKaart({ titel, dicht, children, className = "" }: { titel: s
 const knopStijl = {
   // Op licht: nachtblauw met witte tekst (17,3:1). Kalklijn alleen als knop op donker.
   primair: "bg-nacht text-white hover:bg-nacht-2",
-  secundair: "border-[1.5px] border-nacht bg-transparent text-nacht hover:bg-zaal",
+  secundair: "border-[1.5px] border-nacht bg-white text-nacht hover:bg-zaal",
   gevaar: "bg-red-600 text-white hover:bg-red-700",
 } as const;
 
@@ -55,7 +55,7 @@ export function Knop({
   return (
     <button
       type="submit"
-      className={`inline-flex min-h-11 items-center justify-center rounded-knop px-4 font-semibold transition ${knopStijl[soort]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-knop px-4 font-semibold transition ${knopStijl[soort]} disabled:cursor-not-allowed disabled:border-transparent disabled:bg-lijn disabled:text-leisteen ${className}`}
       {...props}
     />
   );
@@ -68,7 +68,7 @@ export function KnopLink({
 }: ComponentProps<typeof Link> & { soort?: keyof typeof knopStijl }) {
   return (
     <Link
-      className={`inline-flex min-h-11 items-center justify-center rounded-knop px-4 font-semibold transition ${knopStijl[soort]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-knop px-4 font-semibold transition ${knopStijl[soort]} disabled:cursor-not-allowed disabled:border-transparent disabled:bg-lijn disabled:text-leisteen ${className}`}
       {...props}
     />
   );

@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { datumKop, morgenIso } from "@/lib/fase";
 import { eerste } from "@/lib/stand";
 import { andereDatumOpties, dagSlots } from "@/lib/programma";
 import { controleerVerplaatsing, RUIL_FILTERS, ruilFilter, type Doel, type PlanWedstrijd, type RuilFilter } from "@/lib/verplaatsen";
 import { ActieVelden, Invoer, Kaart, Keuze, KlapKaart, Knop, KnopLink, Leeg, Melding, PaginaKop, Schakelaar, VerwijderKnop } from "@/components/ui";
-import { verplaats, verwijderWedstrijd, wijzigWedstrijd } from "../../../acties";
+import { scheidsrechterLink, verplaats, verwijderWedstrijd, wijzigWedstrijd } from "../../../acties";
 import { laadFase, laadVelden } from "../../kop";
 import { knockoutNamen, StatusLabel, WEDSTRIJD_VELDEN, type Wedstrijd } from "../../wedstrijden";
 
@@ -41,6 +42,10 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
     herkomst = (kant) => namen.herkomst(w, kant);
   }
 
+  const { data: tokenRij } = await supabase.from("wedstrijd_token").select("token").eq("wedstrijd_id", wedstrijdId).maybeSingle();
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const linkUrl = tokenRij ? `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}/s/${tokenRij.token}` : null;
   const invoerbaar = !!w.thuis_team_id && !!w.uit_team_id && ["gepland", "bezig", "bevestigd"].includes(w.status);
   const basis = `/${org}/beheer/fasen/${faseId}`;
   const hier = `${basis}/wedstrijd/${wedstrijdId}`;
@@ -93,7 +98,7 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
   const naarKnop = (slot: Doel, tekst: string) => (
     <form action={verplaats}>
       <ActieVelden {...av} id={w.id} slot={slotWaarde(slot)} />
-      <Knop soort="secundair">{tekst}</Knop>
+      <Knop>{tekst}</Knop>
     </form>
   );
 
@@ -115,7 +120,7 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
 
       <Kaart titel="Uitslag" className="mb-4">
         <div className="flex flex-col gap-3">
-          <KnopLink href={`/${org}/scheidsrechter/${wedstrijdId}`} soort="secundair" className={`sm:self-start ${invoerbaar ? "" : "pointer-events-none opacity-50"}`} aria-disabled={!invoerbaar}>
+          <KnopLink href={`/${org}/scheidsrechter/${wedstrijdId}`} className={`sm:self-start ${invoerbaar ? "" : "pointer-events-none opacity-50"}`} aria-disabled={!invoerbaar}>
             Uitslag invoeren
           </KnopLink>
           {!invoerbaar && (
@@ -124,6 +129,29 @@ export default async function WedstrijdBewerken({ params, searchParams }: PagePr
             </p>
           )}
           <p className="text-sm text-leisteen">Scheidsrechters voeren de uitslag in na inloggen (via Leden toevoegen als scheidsrechter); zij zien alle wedstrijden van de club.</p>
+        </div>
+      </Kaart>
+
+      <Kaart titel="Reserve: link voor de scheidsrechter" className="mb-4">
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-inkt">
+            Voor als de scheidsrechter niet kan inloggen. Met deze link kan iedereen, zonder in te loggen, de uitslag van <strong>alleen deze wedstrijd</strong> invoeren en
+            wijzigen.
+          </p>
+          <ul className="list-disc pl-5 text-sm text-inkt">
+            <li>Stuur de link alleen naar de scheidsrechter van deze wedstrijd, in een privébericht.</li>
+            <li>Nooit in een groepsapp, op de website of naar spelers en aanvoerders.</li>
+            <li>Twijfel je of de link bij de verkeerde is beland? Maak een nieuwe link; de oude werkt dan meteen niet meer.</li>
+          </ul>
+          {linkUrl && <input readOnly value={linkUrl} aria-label="Scheidsrechterslink" className="min-h-11 w-full min-w-0 rounded-knop border border-leisteen/40 bg-zaal px-3 font-mono text-sm text-inkt" />}
+          <form action={scheidsrechterLink} className="flex flex-wrap gap-2">
+            <ActieVelden org={org} terug={hier} id={wedstrijdId} />
+            {linkUrl && <input type="hidden" name="vervang" value="on" />}
+            <Knop disabled={!invoerbaar}>
+              {linkUrl ? "Nieuwe link maken (oude vervalt)" : "Link maken"}
+            </Knop>
+          </form>
+          {!invoerbaar && <p className="text-sm text-leisteen">Een link kan pas als de uitslag ingevoerd kan worden (zie hierboven).</p>}
         </div>
       </Kaart>
 

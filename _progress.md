@@ -218,17 +218,37 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
   - e2e `scratchpad/e2e/fase4c.mjs` op de demo (daarna demo opnieuw opgebouwd): alle checks groen, o.a. stand
     direct bijgewerkt, winnaar na strafschoppen in de halve finale, favoriet over sessies heen, popover één
     keer, scheidsrechter niet in het beheer. Screenshots `docs/screenshots/fase-4c/` (25, geen overloop).
-- [ ] **Aanvoerder** ← WACHT OP AKKOORD (chokepoint 2): voorstel `docs/voorstel-rls-4c.sql`, herzien na
-    Barts reactie: tabel `aanvoerder` (per seizoen één team), tabel `spelerslijst` (wijzigen alleen aanvoerder
-    van dat team of beheerder), conceptwedstrijden niet meer publiek. Open keuze: spelerslijst alleen voor
-    ingelogde leden (voorstel) of publiek. Na akkoord:
-    migratie + isolatietest + aanvoerder-UI (spelerslijst vooraf per wedstrijd; scheidsrechter kiest dan uit
-    die lijst) + koppeling team bij "Leden".
 - [x] Ronde 2 UX 4c (2026-12-22, feedback Bart): geen teamlogo's (teams hebben geen logo, alleen de club; ook uit
     de demo), wedstrijd op één regel zoals in de WAC-app (tijd · thuis · score/vs · uit, afgekapt) per datum en
     veld; publieke stand toont de aftrek als getal (-3) i.p.v. *; popover in nachtblauw met kalklijn-accenten.
     RLS-voorstel herzien: aanvoerder gekoppeld aan zijn speler (team volgt uit de selectie, die al uniek is per
     seizoen), spelerslijst niet publiek (wel bewaard voor statistieken). e2e opnieuw groen, screenshots vervangen.
+- [x] Ronde 3 (2026-12-23, feedback Bart):
+  - Publiek: tijd (of LIVE/status) gecentreerd boven de wedstrijd, namen over de volle breedte tegen het midden,
+    smallere middenkolom; teampagina: datum · tijd · klasse · veld boven de wedstrijd. Stand: G, P, +/-, W, GL, V,
+    doelpunten. Favorietknop altijd nachtblauw met kalklijn-ster (vol = favoriet), zonder "(tik om weg te halen)".
+    LIVE-pil gecentreerd. e2e: twee velden tegelijk live.
+  - Scheidsrechter: scorebord nachtblauw met kalklijn-score en de "+ Doelpunt"-knoppen (kalklijn) erin; Start
+    wedstrijd en Bevestigen nachtblauw; knockout + gelijk → knop "Strafschoppen" met uitleg; bevestigpaneel met de
+    uitslag apart uitgelicht, winnaar kiezen in kalklijn, "Nee, terug" / "Ja, bevestigen". Overzicht: tabs Komend
+    (eerstvolgende speeldag, knop voor latere) en Gespeeld (met "Nog invullen").
+  - Reservelink `/s/<token>` terug (beheer: kaart "Reserve: link voor de scheidsrechter" met instructie).
+  - Aanvoerder (akkoord chokepoint 2): migratie `20261223100000_aanvoerder_spelerslijst_concept.sql`
+    (organisatie_lid.speler_id, is_aanvoerder_van, spelerslijst + trigger, wedstrijd_select zonder concept),
+    isolatietests uitgebreid, Leden: speler koppelen, `/[org]/aanvoerder` (+ per wedstrijd schakelaars), scheidsrechter
+    kiest eerst uit de spelerslijst. Types tijdelijk met de hand toegevoegd.
+- [x] Ronde 4 (2026-12-23): namen links uitgelijnd; stand op mobiel volledig (vegen, # en team vast); scheidsrechter:
+    vóór de start alleen "Start wedstrijd" (kalklijn, in het scorebord), doelpunt/kaart/bevestigen uitgeschakeld met
+    reden; knockout gelijk → "Bevestigen" met subtekst "Door naar strafschoppen". Screenshots 04b, 25b erbij.
+- [x] Ronde 5 (2026-12-23): scorebord per team een kolom (naam, cijfer, daaronder ⚽ Doelpunt in kalklijn en Kaart in
+    nachtblauw-2 met kaarticoon), kaartknoppen weg uit de lijst eronder. Secundaire knop overal tonaal (nacht 10 %)
+    i.p.v. omlijnd (`components/ui.tsx`, `docs/huisstijl.md`); "Opslaan" in formulieren primair.
+- [x] Bart: db push van `20261223100000` (2026-12-23, `--remote=vwvwjtlxjgycvxrhmvgn`); `npm run types`; 310 tests groen.
+- [x] Ronde 6 (2026-12-23): knoppen per functie: elke sectie één primaire knop (Uitslag invoeren, Link maken, Ruilen,
+    Inplannen, Loting vastleggen); secundair = wit met nachtblauwe rand (nooit transparant); uitgeschakeld = grijs vlak
+    zonder rand (`components/ui.tsx`, `docs/huisstijl.md`). Kalklijn-rand op licht kan niet (huisstijl, 1,3:1).
+- [x] Demo: spelerslijst (6 spelers) bij de eerste wedstrijd van de eerstvolgende speeldag. e2e
+    `scratchpad/e2e/aanvoerder.mjs` groen (screenshots 28–32), `fase4c.mjs` en `puntaftrek.mjs` groen.
 - [ ] **UX-akkoord van Bart op 4c** (screenshots 360 px) ← WACHT OP BART. Daarna STOP: Bart test met de demo.
 - Bekend: Next logt bij `/`, `/[org]/beheer` en `/[org]/scheidsrechter` "Date.now() while prerendering" vanuit
   supabase-js (sessie laden); de pagina's werken. Bestond al bij `/`.

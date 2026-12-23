@@ -94,14 +94,15 @@ export function DagLijst({
 }
 
 /**
- * Eén wedstrijd: tijd | thuis · score (of "vs") · uit. Een vaste middenkolom, zodat de score in
- * elke rij op dezelfde plek staat; lange namen kappen af op de beschikbare breedte.
+ * Eén wedstrijd op twee regels: boven (gecentreerd, boven de score) de tijd of LIVE en eventueel
+ * de status of een label; daaronder thuis · score (of "vs") · uit over de volle breedte. Beide
+ * namen links uitgelijnd; ze kappen pas af als ze echt niet passen.
  */
-export function WedstrijdRij({ w, teams, basis, onder }: { w: PubliekeWedstrijd; teams: Map<string, Team>; basis: string; onder?: string }) {
+export function WedstrijdRij({ w, teams, basis, boven }: { w: PubliekeWedstrijd; teams: Map<string, Team>; basis: string; boven?: string }) {
   const winnaar =
     w.status === "bevestigd" && w.scoreThuis !== null ? (w.scoreThuis > w.scoreUit! ? w.thuis : w.scoreUit! > w.scoreThuis ? w.uit : w.strafschoppen) : null;
-  const team = (id: string | null) =>
-    id ? (
+  const team = (id: string | null) => {
+    return id ? (
       <Link href={`${basis}/teams/${id}`} className={`flex min-w-0 items-center gap-1 hover:underline ${winnaar === id ? "font-bold text-nacht" : "font-medium"}`}>
         <span className="truncate">{teams.get(id)?.naam ?? "?"}</span>
         {w.strafschoppen === id && <span className="shrink-0 text-[10px] font-normal text-leisteen">(n.s.)</span>}
@@ -109,87 +110,101 @@ export function WedstrijdRij({ w, teams, basis, onder }: { w: PubliekeWedstrijd;
     ) : (
       <span className="truncate text-leisteen">Nog onbekend</span>
     );
-  const midden = BIJZONDER[w.status] ? (
-    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${BIJZONDER[w.status]}`}>{WEDSTRIJD_STATUS_TEKST[w.status].toLowerCase()}</span>
-  ) : w.scoreThuis !== null ? (
-    <span className={`cijfers rounded-md px-2 py-0.5 font-kop text-base font-bold whitespace-nowrap ${w.status === "bezig" ? "bg-nacht text-kalk" : "bg-zaal text-nacht"}`}>
-      {w.scoreThuis}–{w.scoreUit}
-    </span>
-  ) : (
-    <span className="text-xs text-leisteen">vs</span>
-  );
+  };
+  const midden =
+    w.scoreThuis !== null && !BIJZONDER[w.status] ? (
+      <span className={`cijfers rounded-md px-1.5 py-0.5 font-kop text-base font-bold whitespace-nowrap ${w.status === "bezig" ? "bg-nacht text-kalk" : "bg-zaal text-nacht"}`}>
+        {w.scoreThuis}–{w.scoreUit}
+      </span>
+    ) : (
+      <span className="px-0.5 text-xs text-leisteen">vs</span>
+    );
+  const tijd = w.status === "bezig" ? <LivePil /> : boven ? null : <span className="tabular-nums">{w.starttijd ?? "Tijd nog onbekend"}</span>;
   return (
-    <li className="flex min-h-11 items-center gap-2 py-1.5 text-sm">
-      <span className="flex w-11 shrink-0 flex-col text-xs leading-tight text-leisteen tabular-nums">{w.status === "bezig" ? <LivePil /> : (w.starttijd ?? "–")}</span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_3.25rem_minmax(0,1fr)] items-center gap-x-1.5">
-          {team(w.thuis)}
-          <span className="flex justify-center">{midden}</span>
-          {team(w.uit)}
-        </span>
-        {onder && <span className="mt-0.5 truncate text-xs text-leisteen">{onder}</span>}
+    <li className="flex flex-col gap-0.5 py-2 text-sm">
+      <span className="flex min-w-0 items-center justify-center gap-1.5 text-xs leading-tight text-leisteen">
+        {tijd}
+        {boven && <span className="truncate">{boven}</span>}
+        {BIJZONDER[w.status] && (
+          <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${BIJZONDER[w.status]}`}>{WEDSTRIJD_STATUS_TEKST[w.status].toLowerCase()}</span>
+        )}
+      </span>
+      <span className="grid min-h-7 min-w-0 grid-cols-[minmax(0,1fr)_minmax(2rem,auto)_minmax(0,1fr)] items-center gap-x-1.5">
+        {team(w.thuis)}
+        <span className="flex justify-center">{midden}</span>
+        {team(w.uit)}
       </span>
     </li>
   );
 }
 
-/** Stand van één klasse/poule. Het favoriete team: kalklijn-tint met een nachtblauwe streep. */
+/**
+ * Stand van één klasse/poule. Op een smal scherm staan G, P en +/- direct in beeld; W, GL, V en
+ * doelpunten haal je erbij door naar links te vegen (# en team blijven staan). Het favoriete team:
+ * kalklijn-tint met een nachtblauwe streep.
+ */
 export function StandTabel({ groep, favoriet, basis, uitgebreid = true }: { groep: StandGroep; favoriet: string | null; basis: string; uitgebreid?: boolean }) {
+  const vast = (fav: boolean) => (fav ? "bg-kalk-tint" : "bg-white");
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="text-left text-xs text-leisteen">
-          <th className="w-7 py-1 pl-1 font-medium">#</th>
-          <th className="py-1 font-medium">Team</th>
-          <th className="w-7 py-1 text-right font-medium">G</th>
-          {uitgebreid && (
-            <>
-              <th className="hidden w-7 py-1 text-right font-medium sm:table-cell">W</th>
-              <th className="hidden w-7 py-1 text-right font-medium sm:table-cell">GL</th>
-              <th className="hidden w-7 py-1 text-right font-medium sm:table-cell">V</th>
-              <th className="hidden w-14 py-1 text-right font-medium sm:table-cell">Doelp.</th>
-            </>
-          )}
-          <th className="w-9 py-1 text-right font-medium">+/-</th>
-          <th className="w-14 py-1 pr-1 text-right font-medium">P</th>
-        </tr>
-      </thead>
-      <tbody>
-        {groep.regels.map((r) => {
-          const fav = r.teamId === favoriet;
-          return (
-            <tr key={r.teamId} className={`border-t border-lijn ${fav ? "bg-kalk-tint text-nacht" : ""}`} aria-current={fav ? "true" : undefined}>
-              <td className={`py-2 pl-2 text-leisteen ${fav ? `${FAVORIET_STREEP} text-nacht` : ""}`}>{r.positie}</td>
-              <td className="py-2">
-                <Link href={`${basis}/teams/${r.teamId}`} className={`flex min-w-0 hover:underline ${fav ? "font-semibold" : ""}`}>
-                  <span className="truncate">{r.naam}</span>
-                </Link>
-              </td>
-              <td className="py-2 text-right">{r.gespeeld}</td>
+    <div>
+      <div className="-mx-4 overflow-x-auto px-4">
+        <table className={`text-sm ${uitgebreid ? "w-max min-w-full" : "w-full"}`}>
+          <thead>
+            <tr className="text-left text-xs text-leisteen">
+              <th className="sticky left-0 z-10 w-7 bg-white py-1 pl-1 font-medium">#</th>
+              <th className="sticky left-7 z-10 bg-white py-1 pr-2 font-medium shadow-[6px_0_6px_-6px_var(--k-lijn)]">Team</th>
+              <th className="w-8 py-1 text-right font-medium" title="Gespeeld">G</th>
+              <th className="w-12 py-1 text-right font-medium" title="Punten">P</th>
+              <th className="w-10 py-1 text-right font-medium" title="Doelsaldo">+/-</th>
               {uitgebreid && (
                 <>
-                  <td className="hidden py-2 text-right sm:table-cell">{r.gewonnen}</td>
-                  <td className="hidden py-2 text-right sm:table-cell">{r.gelijk}</td>
-                  <td className="hidden py-2 text-right sm:table-cell">{r.verloren}</td>
-                  <td className="hidden py-2 text-right sm:table-cell">
-                    {r.voor}–{r.tegen}
-                  </td>
+                  <th className="w-8 py-1 text-right font-medium" title="Gewonnen">W</th>
+                  <th className="w-8 py-1 text-right font-medium" title="Gelijk">GL</th>
+                  <th className="w-8 py-1 text-right font-medium" title="Verloren">V</th>
+                  <th className="w-16 py-1 pr-1 text-right font-medium" title="Doelpunten voor–tegen">Doelp.</th>
                 </>
               )}
-              <td className="py-2 text-right">{r.saldo > 0 ? `+${r.saldo}` : r.saldo}</td>
-              <td className="py-2 pr-1 text-right font-kop text-base font-bold whitespace-nowrap">
-                {r.correctie !== 0 && (
-                  <span className={`mr-1 font-sans text-xs font-semibold ${r.correctie < 0 ? "text-red-700" : "text-kalk-donker"}`} title="Puntencorrectie">
-                    {r.correctie > 0 ? `+${r.correctie}` : r.correctie}
-                  </span>
-                )}
-                {r.punten}
-              </td>
             </tr>
-          );
-        })}
-      </tbody>
-    </table>
+          </thead>
+          <tbody>
+            {groep.regels.map((r) => {
+              const fav = r.teamId === favoriet;
+              return (
+                <tr key={r.teamId} className={`border-t border-lijn ${fav ? "bg-kalk-tint text-nacht" : ""}`} aria-current={fav ? "true" : undefined}>
+                  <td className={`sticky left-0 z-10 py-2 pl-2 ${vast(fav)} ${fav ? `${FAVORIET_STREEP} text-nacht` : "text-leisteen"}`}>{r.positie}</td>
+                  <td className={`sticky left-7 z-10 py-2 pr-2 shadow-[6px_0_6px_-6px_var(--k-lijn)] ${vast(fav)}`}>
+                    <Link href={`${basis}/teams/${r.teamId}`} className={`flex min-w-0 hover:underline ${fav ? "font-semibold" : ""}`}>
+                      <span className={`truncate ${uitgebreid ? "w-[7.5rem] sm:w-56" : ""}`}>{r.naam}</span>
+                    </Link>
+                  </td>
+                  <td className="py-2 text-right">{r.gespeeld}</td>
+                  <td className="py-2 text-right font-kop text-base font-bold whitespace-nowrap">
+                    {r.correctie !== 0 && (
+                      <span className={`mr-1 font-sans text-xs font-semibold ${r.correctie < 0 ? "text-red-700" : "text-kalk-donker"}`} title="Puntencorrectie">
+                        {r.correctie > 0 ? `+${r.correctie}` : r.correctie}
+                      </span>
+                    )}
+                    {r.punten}
+                  </td>
+                  <td className="py-2 text-right">{r.saldo > 0 ? `+${r.saldo}` : r.saldo}</td>
+                  {uitgebreid && (
+                    <>
+                      <td className="py-2 text-right">{r.gewonnen}</td>
+                      <td className="py-2 text-right">{r.gelijk}</td>
+                      <td className="py-2 text-right">{r.verloren}</td>
+                      <td className="py-2 pr-1 text-right whitespace-nowrap">
+                        {r.voor}–{r.tegen}
+                      </td>
+                    </>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {uitgebreid && <p className="mt-2 text-xs text-leisteen sm:hidden">Veeg de tabel naar links voor winst, gelijk, verlies en doelpunten →</p>}
+    </div>
   );
 }
 

@@ -30,7 +30,7 @@ export default async function Locaties({ params, searchParams }: PageProps<"/[or
                       <form action={wijzigVeld} className="flex flex-col gap-2">
                         <ActieVelden {...av} id={v.id} />
                         <Invoer label="Naam" name="naam" defaultValue={v.naam} required />
-                        <Knop soort="secundair" className="sm:self-start">
+                        <Knop className="sm:self-start">
                           Opslaan
                         </Knop>
                       </form>
@@ -54,7 +54,7 @@ export default async function Locaties({ params, searchParams }: PageProps<"/[or
                     <ActieVelden {...av} id={l.id} />
                     <Invoer label="Naam" name="naam" defaultValue={l.naam} required />
                     <Invoer label="Plaats" name="plaats" defaultValue={l.plaats ?? ""} />
-                    <Knop soort="secundair" className="sm:self-start">
+                    <Knop className="sm:self-start">
                       Opslaan
                     </Knop>
                   </form>

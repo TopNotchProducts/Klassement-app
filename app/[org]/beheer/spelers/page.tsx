@@ -82,7 +82,7 @@ export default async function Spelers({ params, searchParams }: PageProps<"/[org
                         {teamKeuze(teamVan.get(s.id))}
                         <Vinkje label="Verbergen" name="verborgen" defaultChecked={s.verborgen} hulp="Niet zichtbaar op de publieke pagina's (bijvoorbeeld op verzoek)." />
                         <Vinkje label="Toestemming voor foto's" name="foto_toestemming" defaultChecked={s.foto_toestemming} />
-                        <Knop soort="secundair">Opslaan</Knop>
+                        <Knop>Opslaan</Knop>
                       </form>
                       <div className="pb-3">
                         <VerwijderKnop actie={verwijderSpeler} vraag={`${s.naam} verwijderen?`}>

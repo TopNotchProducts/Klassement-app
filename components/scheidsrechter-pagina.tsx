@@ -1,4 +1,4 @@
-// Het invoerscherm van één wedstrijd (ingelogde scheidsrechter): eigen weergave zonder navigatie.
+// Het invoerscherm van één wedstrijd (token-link of ingelogd): eigen weergave zonder navigatie.
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { datumKop } from "@/lib/fase";
@@ -6,8 +6,8 @@ import { invoerGegevens, nietInvoerbaar, type Geopend, type Toegang } from "@/li
 import { Beeldmerk, ClubLogo } from "./merk";
 import { ScheidsrechterFormulier } from "./scheidsrechter-formulier";
 
-/** Kop van de scheidsrechtersweergave: klein Klassement, clublogo en naam. Geen tabs. */
-export function ScheidsKop({ organisatie, rechts }: { organisatie: { naam: string; logo_url: string | null }; rechts?: ReactNode }) {
+/** Kop van de scheidsrechters- en aanvoerdersweergave: klein Klassement, clublogo en naam. Geen tabs. */
+export function ScheidsKop({ organisatie, rechts, rol = "scheidsrechter" }: { organisatie: { naam: string; logo_url: string | null }; rechts?: ReactNode; rol?: string }) {
   return (
     <header className="bg-nacht text-white">
       <div className="mx-auto flex w-full max-w-lg items-center gap-3 px-4 py-3">
@@ -15,7 +15,7 @@ export function ScheidsKop({ organisatie, rechts }: { organisatie: { naam: strin
         <span className="min-w-0 flex-1">
           <span className="block truncate font-bold">{organisatie.naam}</span>
           <span className="flex items-center gap-1 text-xs text-white/75">
-            <Beeldmerk className="size-3" /> scheidsrechter
+            <Beeldmerk className="size-3" /> <span className="truncate">{rol}</span>
           </span>
         </span>
         {rechts}

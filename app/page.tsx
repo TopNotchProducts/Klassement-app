@@ -49,7 +49,7 @@ export default async function Start() {
         {[...organisaties].map(([slug, o]) => (
           <li key={slug}>
             <Link
-              href={o.rollen.includes("beheerder") ? `/${slug}/beheer` : o.rollen.includes("scheidsrechter") ? `/${slug}/scheidsrechter` : `/${slug}`}
+              href={o.rollen.includes("beheerder") ? `/${slug}/beheer` : o.rollen.includes("scheidsrechter") ? `/${slug}/scheidsrechter` : o.rollen.includes("aanvoerder") ? `/${slug}/aanvoerder` : `/${slug}`}
               className="flex min-h-14 items-center justify-between rounded-xl border border-lijn bg-white px-4 shadow-sm hover:border-nacht"
             >
               <span className="font-medium">{o.naam}</span>

@@ -107,8 +107,11 @@ describe.skipIf(!heeftDatabase)("knockout-doorstroming", () => {
       organisatie_id: org, fase_id: d.fase.id, poule_id: d.poule.id, status: "concept",
       thuis_team_id: d.team.id, uit_team_id: d.teamUit.id,
     });
-    const poging = await scheids.client.from("wedstrijd").update({ status: "bezig" }).eq("id", w.id);
-    expect(poging.error?.message).toMatch(/afgelasten, uitstellen of staken/);
+    // Sinds 2026-12-23 ziet een scheidsrechter conceptwedstrijden niet eens (RLS); de trigger blijft als vangnet.
+    const poging = await scheids.client.from("wedstrijd").update({ status: "bezig" }).eq("id", w.id).select("id");
+    expect(poging.error?.message ?? "").toMatch(/afgelasten, uitstellen of staken|^$/);
+    expect(poging.data ?? []).toHaveLength(0);
+    expect((await serviceClient().from("wedstrijd").select("status").eq("id", w.id).single()).data?.status).toBe("concept");
     const publiceren = await beheerder.client.from("wedstrijd").update({ status: "gepland" }).eq("id", w.id);
     expect(publiceren.error).toBeNull();
   });

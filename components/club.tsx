@@ -103,9 +103,9 @@ export function Pillen({ items, label }: { items: Tab[]; label: string }) {
 /** LIVE: nachtblauw-2 vlak, kalklijn-stip en -tekst. */
 export function LivePil() {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-nacht-2 px-2 py-0.5 text-xs font-bold tracking-wide text-kalk">
-      <span aria-hidden className="size-1.5 rounded-full bg-kalk" />
-      LIVE
+    <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-nacht-2 px-2 text-[11px] leading-none font-bold tracking-wide text-kalk">
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-kalk" />
+      <span className="translate-y-px">LIVE</span>
     </span>
   );
 }

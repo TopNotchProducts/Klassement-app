@@ -203,7 +203,7 @@ export default async function Programma({ params, searchParams }: PageProps<"/[o
                             />
                           ))}
                       </div>
-                      <Knop soort="secundair" className="sm:self-start">
+                      <Knop className="sm:self-start">
                         Inplannen
                       </Knop>
                     </form>

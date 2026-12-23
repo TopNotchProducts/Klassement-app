@@ -159,6 +159,7 @@ export async function vulOrganisatie(org: string) {
     speler_id: speler.id,
     minuut: 12,
   });
+  const spelerslijst = await r("spelerslijst", { wedstrijd_id: wedstrijd.id, team_id: teamThuis.id, speler_id: speler.id });
   const puntCorrectie = await r("punt_correctie", {
     inschrijving_id: inschrijving.id,
     punten: -3,
@@ -203,6 +204,7 @@ export async function vulOrganisatie(org: string) {
     wedstrijd,
     wedstrijdToken,
     wedstrijdEvent,
+    spelerslijst,
     puntCorrectie,
     schorsing,
     nieuws,

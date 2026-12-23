@@ -1,20 +1,25 @@
 import "server-only";
-// Scheidsrechter: alleen ingelogd, als scheidsrechter (of beheerder) van de organisatie. Er is
-// bewust geen link zonder login (besluit 2026-12-22). RLS en de triggers bepalen wat mag.
+// Scheidsrechter: toegang via een token-link per wedstrijd (zonder login) of ingelogd als
+// scheidsrechter/beheerder van de organisatie. Bij een token werkt de server met de service role
+// (na het controleren van het token); de acties in lib/scheidsrechter-acties.ts staan dan alleen
+// toe wat een scheidsrechter ook ingelogd mag (events, status gepland → bezig → bevestigd).
+// Ingelogd gelden RLS en de triggers zelf.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { huidigeGebruiker } from "./auth";
 import { eerste } from "./stand";
+import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import type { Database } from "./supabase/database.types";
 
 type Client = SupabaseClient<Database>;
-export type Toegang = { org: string; wedstrijd: string };
+export type Toegang = { token: string } | { org: string; wedstrijd: string };
 export type EventType = Database["public"]["Enums"]["wedstrijd_event_type"];
 
 const WEDSTRIJD = "id, organisatie_id, fase_id, status, datum, starttijd, ronde, slot, bracket_id, thuis_team_id, uit_team_id, veld (naam), fase (type, onderdeel (naam, seizoen_id)), organisatie (naam, slug, logo_url)";
 
 export type Geopend = {
   db: Client;
+  viaToken: boolean;
   wedstrijd: {
     id: string;
     organisatieId: string;
@@ -42,14 +47,27 @@ export async function vereisScheidsrechter(slug: string) {
   return mag === true ? { db, organisatie, gebruiker } : null;
 }
 
-/** Een wedstrijd van de organisatie, als de ingelogde gebruiker daar scheidsrechter of beheerder is; anders null. */
+/** De wedstrijd achter een token of (ingelogd) een wedstrijd-id; null als er geen toegang is. */
 export async function openWedstrijd(t: Toegang): Promise<Geopend | null> {
-  const ctx = await vereisScheidsrechter(t.org);
-  if (!ctx || !/^[0-9a-f-]{36}$/.test(t.wedstrijd)) return null;
-  const db = ctx.db;
-  const id = t.wedstrijd;
-  const orgId = ctx.organisatie.id;
-  const { data: w } = await db.from("wedstrijd").select(WEDSTRIJD).eq("id", id).eq("organisatie_id", orgId).maybeSingle();
+  let db: Client;
+  let id: string;
+  let orgId: string | null = null;
+  if ("token" in t) {
+    if (!/^[0-9a-f]{16,128}$/.test(t.token)) return null;
+    db = createAdminClient();
+    const { data } = await db.from("wedstrijd_token").select("wedstrijd_id").eq("token", t.token).maybeSingle();
+    if (!data) return null;
+    id = data.wedstrijd_id;
+  } else {
+    const ctx = await vereisScheidsrechter(t.org);
+    if (!ctx || !/^[0-9a-f-]{36}$/.test(t.wedstrijd)) return null;
+    db = ctx.db;
+    id = t.wedstrijd;
+    orgId = ctx.organisatie.id;
+  }
+  let q = db.from("wedstrijd").select(WEDSTRIJD).eq("id", id);
+  if (orgId) q = q.eq("organisatie_id", orgId);
+  const { data: w } = await q.maybeSingle();
   if (!w) return null;
   const fase = eerste(w.fase);
   const onderdeel = eerste(fase?.onderdeel);
@@ -57,6 +75,7 @@ export async function openWedstrijd(t: Toegang): Promise<Geopend | null> {
   if (!fase || !onderdeel || !organisatie) return null;
   return {
     db,
+    viaToken: "token" in t,
     wedstrijd: {
       id: w.id,
       organisatieId: w.organisatie_id,
@@ -83,6 +102,8 @@ export interface Ploeg {
   id: string;
   naam: string;
   spelers: Speler[];
+  /** Spelers die de aanvoerder vooraf heeft doorgegeven (leeg: geen lijst, kies uit de hele selectie). */
+  opLijst: string[];
 }
 export interface Gebeurtenis {
   id: string;
@@ -96,11 +117,12 @@ export interface Gebeurtenis {
 export async function invoerGegevens(g: Geopend) {
   const { db, wedstrijd: w } = g;
   const teamIds = [w.thuis, w.uit].filter((x): x is string => !!x);
-  const [{ data: teams }, { data: selectie }, { data: events }, { data: uitslag }] = await Promise.all([
+  const [{ data: teams }, { data: selectie }, { data: events }, { data: uitslag }, { data: lijst }] = await Promise.all([
     db.from("team").select("id, naam").in("id", teamIds),
     db.from("selectie").select("team_id, speler (id, naam, rugnummer)").eq("seizoen_id", w.seizoenId).in("team_id", teamIds),
     db.from("wedstrijd_event").select("id, type, team_id, speler_id, speler (naam)").eq("wedstrijd_id", w.id).order("aangemaakt_op"),
     db.from("wedstrijd_uitslag").select("score_thuis, score_uit, handmatig, winnaar_na_strafschoppen_team_id").eq("wedstrijd_id", w.id).maybeSingle(),
+    db.from("spelerslijst").select("team_id, speler_id").eq("wedstrijd_id", w.id),
   ]);
   const ploeg = (id: string | null): Ploeg | null => {
     if (!id) return null;
@@ -109,7 +131,8 @@ export async function invoerGegevens(g: Geopend) {
       .map((s) => eerste(s.speler))
       .filter((s): s is Speler => !!s)
       .sort((a, b) => (a.rugnummer ?? 999) - (b.rugnummer ?? 999) || a.naam.localeCompare(b.naam, "nl"));
-    return { id, naam: (teams ?? []).find((t) => t.id === id)?.naam ?? "?", spelers };
+    const opLijst = (lijst ?? []).filter((r) => r.team_id === id).map((r) => r.speler_id);
+    return { id, naam: (teams ?? []).find((t) => t.id === id)?.naam ?? "?", spelers, opLijst };
   };
   return {
     thuis: ploeg(w.thuis),

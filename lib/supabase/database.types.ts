@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.18"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -532,6 +532,7 @@ export type Database = {
           id: string
           organisatie_id: string
           rol: Database["public"]["Enums"]["lid_rol"]
+          speler_id: string | null
           user_id: string
         }
         ComputedFields: never
@@ -539,12 +540,14 @@ export type Database = {
           id?: string
           organisatie_id: string
           rol: Database["public"]["Enums"]["lid_rol"]
+          speler_id?: string | null
           user_id: string
         }
         Update: {
           id?: string
           organisatie_id?: string
           rol?: Database["public"]["Enums"]["lid_rol"]
+          speler_id?: string | null
           user_id?: string
         }
         Relationships: [
@@ -554,6 +557,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "organisatie"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organisatie_lid_speler_fk"
+            columns: ["speler_id", "organisatie_id"]
+            isOneToOne: false
+            referencedRelation: "speler"
+            referencedColumns: ["id", "organisatie_id"]
           },
         ]
       }
@@ -871,6 +881,63 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "organisatie"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      spelerslijst: {
+        Row: {
+          aangemaakt_op: string
+          id: string
+          organisatie_id: string
+          speler_id: string
+          team_id: string
+          wedstrijd_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          aangemaakt_op?: string
+          id?: string
+          organisatie_id: string
+          speler_id: string
+          team_id: string
+          wedstrijd_id: string
+        }
+        Update: {
+          aangemaakt_op?: string
+          id?: string
+          organisatie_id?: string
+          speler_id?: string
+          team_id?: string
+          wedstrijd_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spelerslijst_organisatie_id_fkey"
+            columns: ["organisatie_id"]
+            isOneToOne: false
+            referencedRelation: "organisatie"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "spelerslijst_speler_id_organisatie_id_fkey"
+            columns: ["speler_id", "organisatie_id"]
+            isOneToOne: false
+            referencedRelation: "speler"
+            referencedColumns: ["id", "organisatie_id"]
+          },
+          {
+            foreignKeyName: "spelerslijst_team_id_organisatie_id_fkey"
+            columns: ["team_id", "organisatie_id"]
+            isOneToOne: false
+            referencedRelation: "team"
+            referencedColumns: ["id", "organisatie_id"]
+          },
+          {
+            foreignKeyName: "spelerslijst_wedstrijd_id_organisatie_id_fkey"
+            columns: ["wedstrijd_id", "organisatie_id"]
+            isOneToOne: false
+            referencedRelation: "wedstrijd"
+            referencedColumns: ["id", "organisatie_id"]
           },
         ]
       }
@@ -1229,6 +1296,14 @@ export type Database = {
       deel_klassen_in: {
         Args: { p_fase_id: string; p_indeling: Json }
         Returns: undefined
+      }
+      is_aanvoerder_van: {
+        Args: {
+          p_organisatie_id: string
+          p_team_id: string
+          p_wedstrijd_id: string
+        }
+        Returns: boolean
       }
       is_ingelogde_niet_beheerder: {
         Args: { p_organisatie_id: string }

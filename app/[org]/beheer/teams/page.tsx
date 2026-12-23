@@ -36,7 +36,7 @@ export default async function Teams({ params, searchParams }: PageProps<"/[org]/
                       defaultChecked={t.foto_toestemming}
                       hulp="Zonder toestemming tonen we de teamfoto niet."
                     />
-                    <Knop soort="secundair" className="sm:self-start">
+                    <Knop className="sm:self-start">
                       Opslaan
                     </Knop>
                   </form>

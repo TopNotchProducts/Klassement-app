@@ -60,7 +60,9 @@ Vastgesteld op 2026-12-22: **model 2, "volledig Klassement"** (zie het ontwerpca
 ## Onder de kop
 - **Primaire knop op licht:** nachtblauw met witte tekst. Op donker: kalklijn met nachtblauwe
   tekst. Hoogte ≥ 44 px, radius 10 px.
-- **Secundaire knop:** rand van 1,5 px in nachtblauw (of `--k-lijn` op donker), transparant.
+- **Primair en secundair per functie:** elke sectie (kaart) heeft één primaire knop voor de hoofdactie; secundair alleen voor een bijactie ernaast (filter, navigatie, "Nee, terug").
+- **Secundaire knop:** wit vlak, rand van 1,5 px in nachtblauw, nachtblauwe tekst (op donker: `--k-nacht-2`-vlak met wit). Nooit transparant. "Opslaan" in een formulier is altijd primair.
+- **Uitgeschakeld:** grijs vlak (`--k-lijn`) met leisteen-tekst, zonder rand; zo verschilt het duidelijk van een secundaire knop.
 - **Klasse- en filterpillen:** de actieve pil nachtblauw met witte tekst, inactieve met een rand
   in `--k-lijn` en tekst in leisteen.
 - **LIVE-pil:** `--k-nacht-2`-vlak, kalklijn-stip en -tekst.

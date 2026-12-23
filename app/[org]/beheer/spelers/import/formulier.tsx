@@ -78,7 +78,7 @@ export function ImportFormulier({ org, seizoenId }: { org: string; seizoenId: st
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Knop soort="secundair" name="stap" value="controleren" disabled={bezig}>
+        <Knop soort={status.stap === "controle" && status.regels.length > 0 ? "secundair" : "primair"} name="stap" value="controleren" disabled={bezig}>
           Controleren
         </Knop>
         {status.stap === "controle" && status.regels.length > 0 && (

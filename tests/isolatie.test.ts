@@ -37,6 +37,7 @@ const TENANT_TABELLEN: { tabel: string; sleutel: keyof Data | "lid" | "audit"; p
   { tabel: "wedstrijd_token", sleutel: "wedstrijdToken", pk: "wedstrijd_id" },
   { tabel: "wedstrijd_event", sleutel: "wedstrijdEvent", pk: "id" },
   { tabel: "wedstrijd_uitslag", sleutel: "wedstrijd", pk: "wedstrijd_id" },
+  { tabel: "spelerslijst", sleutel: "spelerslijst", pk: "id" },
   { tabel: "punt_correctie", sleutel: "puntCorrectie", pk: "id" },
   { tabel: "schorsing", sleutel: "schorsing", pk: "id" },
   { tabel: "audit_log", sleutel: "audit", pk: "id" },
@@ -47,7 +48,9 @@ const TENANT_TABELLEN: { tabel: string; sleutel: keyof Data | "lid" | "audit"; p
 ];
 
 /** Tabellen die het publiek nooit mag lezen (ook niet als ingelogde buitenstaander). */
-const PRIVE_TABELLEN = ["organisatie_lid", "wedstrijd_token", "schorsing", "audit_log"];
+const PRIVE_TABELLEN = ["organisatie_lid", "wedstrijd_token", "schorsing", "audit_log", "spelerslijst"];
+/** Tabellen zonder wijzigen (alleen toevoegen en verwijderen). */
+const ZONDER_WIJZIGEN = ["audit_log", "spelerslijst"];
 
 describe.skipIf(!heeftDatabase)("isolatie tussen organisaties", () => {
   const svc = heeftDatabase ? serviceClient() : (null as unknown as SupabaseClient);
@@ -82,6 +85,9 @@ describe.skipIf(!heeftDatabase)("isolatie tussen organisaties", () => {
     await maakLid(orgA, beheerderA.id, "beheerder");
     await maakLid(orgA, scheidsA.id, "scheidsrechter");
     await maakLid(orgA, aanvoerderA.id, "aanvoerder");
+    // De aanvoerder is speler Jan, die dit seizoen in de thuisploeg van A zit.
+    const { error: koppel } = await svc.from("organisatie_lid").update({ speler_id: dataA.speler.id }).eq("user_id", aanvoerderA.id);
+    if (koppel) throw koppel;
     await maakLid(orgB, beheerderB.id, "beheerder");
     const { error } = await svc.from("platform_beheerder").insert({ user_id: platform.id });
     if (error) throw error;
@@ -159,7 +165,7 @@ describe.skipIf(!heeftDatabase)("isolatie tussen organisaties", () => {
       });
     }
 
-    if (tabel !== "audit_log") {
+    if (!ZONDER_WIJZIGEN.includes(tabel)) {
       it("beheerder A kan een eigen rij wel wijzigen", async () => {
         const rij = rijVan(orgA, tabel);
         const { data, error } = await beheerderA.client
@@ -310,6 +316,65 @@ describe.skipIf(!heeftDatabase)("isolatie tussen organisaties", () => {
         .update({ slug: "test-andere-slug" })
         .eq("id", orgA);
       expect(error?.message).toMatch(/slug/);
+    });
+
+    it("de aanvoerder van A zet spelers van zijn eigen team op de spelerslijst, niet die van de tegenstander of van B", async () => {
+      // Eerst de bestaande regel weg (Jan staat er al op), dan opnieuw toevoegen als aanvoerder.
+      const { error: weg } = await aanvoerderA.client.from("spelerslijst").delete().eq("id", dataA.spelerslijst.id);
+      expect(weg).toBeNull();
+      const { data: eigen, error: eigenFout } = await aanvoerderA.client
+        .from("spelerslijst")
+        .insert({ organisatie_id: orgA, wedstrijd_id: dataA.wedstrijd.id, team_id: dataA.team.id, speler_id: dataA.speler.id })
+        .select("id")
+        .single();
+      expect(eigenFout).toBeNull();
+      dataA.spelerslijst = { ...dataA.spelerslijst, id: eigen!.id };
+      const { error: tegenstander } = await aanvoerderA.client
+        .from("spelerslijst")
+        .insert({ organisatie_id: orgA, wedstrijd_id: dataA.wedstrijd.id, team_id: dataA.teamUit.id, speler_id: dataA.verborgenSpeler.id });
+      expect(tegenstander?.code).toBe("42501");
+      const { error: vreemd } = await aanvoerderA.client
+        .from("spelerslijst")
+        .insert({ organisatie_id: orgB, wedstrijd_id: dataB.wedstrijd.id, team_id: dataB.team.id, speler_id: dataB.speler.id });
+      expect(vreemd?.code).toBe("42501");
+    });
+
+    it("een speler die niet in de selectie zit, kan niet op de spelerslijst", async () => {
+      const { error } = await beheerderA.client
+        .from("spelerslijst")
+        .insert({ organisatie_id: orgA, wedstrijd_id: dataA.wedstrijd.id, team_id: dataA.team.id, speler_id: dataA.verborgenSpeler.id });
+      expect(error?.message).toMatch(/niet in de selectie/);
+    });
+
+    it("de scheidsrechter leest de spelerslijst maar wijzigt hem niet; anoniem leest hem niet", async () => {
+      const { data } = await scheidsA.client.from("spelerslijst").select("id").eq("organisatie_id", orgA);
+      expect(data!.length).toBeGreaterThan(0);
+      const { error } = await scheidsA.client
+        .from("spelerslijst")
+        .insert({ organisatie_id: orgA, wedstrijd_id: dataA.wedstrijd.id, team_id: dataA.teamUit.id, speler_id: dataA.verborgenSpeler.id });
+      expect(error?.code).toBe("42501");
+      const { data: anon } = await anonClient().from("spelerslijst").select("id").eq("organisatie_id", orgA);
+      expect(anon ?? []).toHaveLength(0);
+    });
+
+    it("alleen een aanvoerder kan aan een speler gekoppeld worden", async () => {
+      const { error } = await svc.from("organisatie_lid").update({ speler_id: dataA.speler.id }).eq("user_id", scheidsA.id);
+      expect(error?.message).toMatch(/alleen_aanvoerder/);
+    });
+
+    it("conceptwedstrijden leest alleen de beheerder", async () => {
+      const { data: w, error } = await svc
+        .from("wedstrijd")
+        .insert({ organisatie_id: orgA, fase_id: dataA.fase.id, poule_id: dataA.poule.id, status: "concept", thuis_team_id: dataA.team.id, uit_team_id: dataA.teamUit.id })
+        .select("id")
+        .single();
+      expect(error).toBeNull();
+      for (const client of [anonClient(), scheidsA.client, aanvoerderA.client, beheerderB.client]) {
+        const { data } = await client.from("wedstrijd").select("id").eq("id", w!.id);
+        expect(data ?? []).toHaveLength(0);
+      }
+      const { data: beheerder } = await beheerderA.client.from("wedstrijd").select("id").eq("id", w!.id);
+      expect(beheerder).toHaveLength(1);
     });
 
     it("beheerder B kan zijn eigen organisatie wel beheren", async () => {

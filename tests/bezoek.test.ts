@@ -28,6 +28,6 @@ describe("welke paden tellen als bezoek", () => {
     expect(publiekeClub("/demo/aanvoerder/x")).toBeNull();
   });
   it("platformpagina's niet", () => {
-    for (const p of ["/", "/login", "/platform", "/auth/confirm", "/api/health"]) expect(publiekeClub(p)).toBeNull();
+    for (const p of ["/", "/login", "/platform", "/auth/confirm", "/s/abc", "/api/health"]) expect(publiekeClub(p)).toBeNull();
   });
 });

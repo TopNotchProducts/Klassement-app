@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: PageProps<"/[org]/teams/[team
   return { title: (await laadClub(org)).teams.find((t) => t.id === team)?.naam ?? "Team" };
 }
 
-/** Teampagina: naam, logo, klasse en positie, programma en uitslagen, selectie, en de knop "Favoriet team". */
+/** Teampagina: naam, teamfoto (met toestemming), klasse en positie, programma en uitslagen, selectie, en de knop "Favoriet team". */
 export default async function TeamPagina({ params }: PageProps<"/[org]/teams/[team]">) {
   const { org, team: id } = await params;
   const club = await laadClub(org);
@@ -66,15 +66,15 @@ export default async function TeamPagina({ params }: PageProps<"/[org]/teams/[te
         <button
           type="submit"
           aria-pressed={isFavoriet}
-          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-knop px-4 font-semibold sm:self-start ${
-            isFavoriet ? "border-[1.5px] border-nacht text-nacht hover:bg-zaal" : "bg-nacht text-white hover:bg-nacht-2"
-          }`}
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-knop bg-nacht px-4 font-semibold text-white hover:bg-nacht-2 sm:self-start"
         >
-          <span aria-hidden>{isFavoriet ? "★" : "☆"}</span>
-          {isFavoriet ? "Favoriet team (tik om weg te halen)" : "Favoriet team"}
+          <span aria-hidden className="text-lg leading-none text-kalk">
+            {isFavoriet ? "★" : "☆"}
+          </span>
+          Favoriet team
         </button>
         <span className="text-sm text-leisteen">
-          {isFavoriet ? "Dit team is gemarkeerd in de stand." : "Markeert dit team in de stand. Bewaard op dit apparaat, zonder account."}
+          {isFavoriet ? "Dit is je favoriete team: het is gemarkeerd in de stand. Tik nog eens om het weg te halen." : "Markeert dit team in de stand. Bewaard op dit apparaat, zonder account."}
         </span>
       </form>
 
@@ -88,7 +88,7 @@ export default async function TeamPagina({ params }: PageProps<"/[org]/teams/[te
           ) : (
             <ul className="divide-y divide-lijn">
               {deel.lijst.map((w) => (
-                <WedstrijdRij key={w.id} w={w} teams={teams} onder={[kortDatum(w), label(w), w.veld].filter(Boolean).join(" · ")} basis={basis} />
+                <WedstrijdRij key={w.id} w={w} teams={teams} boven={[kortDatum(w), w.starttijd, label(w), w.veld].filter(Boolean).join(" · ")} basis={basis} />
               ))}
             </ul>
           )}
