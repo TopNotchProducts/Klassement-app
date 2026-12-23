@@ -249,6 +249,11 @@ speelmomenten, teams, spelers, CSV-import, huisstijl).
     zonder rand (`components/ui.tsx`, `docs/huisstijl.md`). Kalklijn-rand op licht kan niet (huisstijl, 1,3:1).
 - [x] Demo: spelerslijst (6 spelers) bij de eerste wedstrijd van de eerstvolgende speeldag. e2e
     `scratchpad/e2e/aanvoerder.mjs` groen (screenshots 28–32), `fase4c.mjs` en `puntaftrek.mjs` groen.
+- [x] Ronde 7 (2026-12-23, code klaar): migratie `20261223150000_spelerslijst_vast_bij_start.sql` (geen RLS-wijziging):
+    lijst vast bij de start, events alleen voor spelers van de lijst, doelpunt zonder speler toegestaan. Scheidsrechter:
+    alleen lijstspelers + "Onbekende speler". Leden in tabs (Bestuur/Scheidsrechters/Aanvoerders per team, meerdere
+    aanvoerders). Aanvoerder: programma als op de teampagina (beide teams, datum · tijd · onderdeel · veld).
+- [x] Bart: db push van `20261223150000` (2026-12-23). 312 tests groen; e2e `aanvoerder.mjs` (screenshots 28–34), `fase4c.mjs`, `puntaftrek.mjs` groen. Types ongewijzigd (alleen constraint en triggers).
 - [ ] **UX-akkoord van Bart op 4c** (screenshots 360 px) ← WACHT OP BART. Daarna STOP: Bart test met de demo.
 - Bekend: Next logt bij `/`, `/[org]/beheer` en `/[org]/scheidsrechter` "Date.now() while prerendering" vanuit
   supabase-js (sessie laden); de pagina's werken. Bestond al bij `/`.

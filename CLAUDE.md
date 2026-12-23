@@ -163,7 +163,7 @@ Het *waarom* achter beslissingen staat in `docs/beslissingen.md`. Dit bestand be
 | `platform_beheerder` (Bart) | Organisaties aanmaken, support, alles inzien (tabel `platform_beheerder`; telt in `is_lid()` als lid van elke organisatie) |
 | `beheerder` (bestuur) | Alles binnen de eigen organisatie |
 | `scheidsrechter` | Ingelogd: alle wedstrijden van de organisatie zien (standaard de eerstvolgende speeldag; gespeelde in een eigen tab), uitslag invoeren en altijd achteraf kunnen aanpassen. Geen vaste toewijzing. **Reserve:** een link per wedstrijd zonder login (`/s/<token>`), die het bestuur alleen privé naar de scheidsrechter stuurt (instructie staat in het beheer). |
-| `aanvoerder` | Een speler met een login (`organisatie_lid.speler_id`, gekoppeld bij Leden); zijn team volgt uit de selectie van het seizoen. Spelerslijst vooraf per wedstrijd (`/[org]/aanvoerder`; alleen aanvoerder of beheerder wijzigt; niet publiek, wel bewaard). De scheidsrechter kiest dan eerst uit die lijst. Blokkeert nooit een wedstrijd. |
+| `aanvoerder` | Een speler met een login (`organisatie_lid.speler_id`, gekoppeld bij Leden); zijn team volgt uit de selectie van het seizoen. Meerdere aanvoerders per team mogelijk. Spelerslijst vooraf per wedstrijd (`/[org]/aanvoerder`; de aanvoerder wijzigt tot de start, daarna alleen de beheerder; niet publiek, wel bewaard). Staat er een lijst, dan kiest de scheidsrechter alleen daaruit (database dwingt het af); wie er niet op staat, wordt "onbekende speler". Blokkeert nooit een wedstrijd. |
 | Publiek | Lezen, zonder login |
 
 Leden staan in `organisatie_lid (user_id, organisatie_id, rol)`. Een gebruiker kan lid zijn
@@ -195,7 +195,8 @@ van meerdere organisaties.
   voor de scheidsrechter (alleen de beheerder leest en maakt tokens).
 - **Status:** `gepland` → `bezig` → `bevestigd`, of `afgelast` | `uitgesteld` | `gestaakt`.
 - `wedstrijd_event` (wedstrijd, type, team, speler nullable, minuut nullable). Types in v1:
-  `doelpunt`, `eigen_doelpunt`, `doelpunt_onbekend`, `geel`, `groen`, `rood`.
+  `doelpunt` (speler optioneel: zonder = onbekende speler, telt wel, niet bij topscorers),
+  `eigen_doelpunt`, `doelpunt_onbekend` (later invullen, blokkeert bevestigen), `geel`, `groen`, `rood` (kaarten altijd met speler).
 - `wedstrijd_uitslag` (wedstrijd, score_thuis, score_uit, handmatig bool, reden,
   winnaar_na_strafschoppen_team_id)
 - `punt_correctie` (inschrijving, punten, reden)

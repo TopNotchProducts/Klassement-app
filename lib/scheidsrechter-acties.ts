@@ -7,7 +7,8 @@ import { foutmelding } from "./fouten";
 import { invoerGegevens, nietInvoerbaar, openWedstrijd, type Geopend, type Toegang } from "./scheidsrechter";
 
 export type Antwoord = { ok: true } | { ok: false; fout: string };
-export type DoelpuntKeuze = { soort: "speler"; speler: string } | { soort: "eigen" } | { soort: "onbekend" };
+/** speler | eigen doelpunt tegenstander | onbekende speler (telt, niet bij topscorers) | later invullen. */
+export type DoelpuntKeuze = { soort: "speler"; speler: string } | { soort: "eigen" } | { soort: "onbekende_speler" } | { soort: "onbekend" };
 type Kaart = "geel" | "groen" | "rood";
 
 async function open(t: Toegang): Promise<{ g: Geopend } | { fout: string }> {
@@ -30,6 +31,7 @@ async function zetBezig(g: Geopend): Promise<string | null> {
 function eventVelden(keuze: DoelpuntKeuze) {
   if (keuze.soort === "speler") return { type: "doelpunt" as const, speler_id: keuze.speler };
   if (keuze.soort === "eigen") return { type: "eigen_doelpunt" as const, speler_id: null };
+  if (keuze.soort === "onbekende_speler") return { type: "doelpunt" as const, speler_id: null };
   return { type: "doelpunt_onbekend" as const, speler_id: null };
 }
 

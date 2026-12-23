@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { datumKop } from "@/lib/fase";
-import { vandaag } from "@/lib/publiek";
+import { vandaag, type PubliekeWedstrijd } from "@/lib/publiek";
 import { vereisAanvoerder } from "@/lib/aanvoerder";
 import { eerste } from "@/lib/stand";
 import { Melding } from "@/components/ui";
+import { Paneel, WedstrijdRij } from "@/components/publiek";
 
 export const metadata: Metadata = { title: "Aanvoerder" };
 
@@ -31,7 +30,7 @@ export default async function AanvoerderOverzicht({ params, searchParams }: Page
   const team = a.team;
   const { data: rijen } = await a.db
     .from("wedstrijd")
-    .select("id, datum, starttijd, status, thuis_team_id, uit_team_id, veld (naam), fase!inner (onderdeel!inner (naam, seizoen_id))")
+    .select("id, fase_id, datum, starttijd, status, thuis_team_id, uit_team_id, veld (naam), fase!inner (onderdeel!inner (naam, seizoen_id))")
     .eq("organisatie_id", a.organisatie.id)
     .eq("fase.onderdeel.seizoen_id", a.seizoen!.id)
     .or(`thuis_team_id.eq.${team.id},uit_team_id.eq.${team.id}`)
@@ -41,12 +40,14 @@ export default async function AanvoerderOverzicht({ params, searchParams }: Page
     .order("starttijd")
     .limit(12);
   const lijst = rijen ?? [];
-  const tegenIds = lijst.map((w) => (w.thuis_team_id === team.id ? w.uit_team_id : w.thuis_team_id)).filter((x): x is string => !!x);
+  const ids = [...new Set(lijst.flatMap((w) => [w.thuis_team_id, w.uit_team_id]).filter((x): x is string => !!x))];
   const [{ data: teams }, { data: opgegeven }] = await Promise.all([
-    tegenIds.length ? a.db.from("team").select("id, naam").in("id", tegenIds) : Promise.resolve({ data: [] as { id: string; naam: string }[] }),
-    lijst.length ? a.db.from("spelerslijst").select("wedstrijd_id").eq("team_id", team.id).in("wedstrijd_id", lijst.map((w) => w.id)) : Promise.resolve({ data: [] as { wedstrijd_id: string }[] }),
+    ids.length ? a.db.from("team").select("id, naam").in("id", ids) : Promise.resolve({ data: [] as { id: string; naam: string }[] }),
+    lijst.length
+      ? a.db.from("spelerslijst").select("wedstrijd_id").eq("team_id", team.id).in("wedstrijd_id", lijst.map((w) => w.id))
+      : Promise.resolve({ data: [] as { wedstrijd_id: string }[] }),
   ]);
-  const naam = new Map((teams ?? []).map((t) => [t.id, t.naam]));
+  const teamMap = new Map((teams ?? []).map((t) => [t.id, t]));
   const aantal = new Map<string, number>();
   for (const r of opgegeven ?? []) aantal.set(r.wedstrijd_id, (aantal.get(r.wedstrijd_id) ?? 0) + 1);
 
@@ -54,36 +55,61 @@ export default async function AanvoerderOverzicht({ params, searchParams }: Page
     <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-2xl text-nacht">{team.naam}</h1>
-        <p className="text-leisteen">Geef per wedstrijd door welke spelers meedoen. De scheidsrechter kiest de doelpuntenmakers dan uit die lijst. Niet verplicht.</p>
+        <p className="text-leisteen">Geef per wedstrijd door welke spelers meedoen, tot de wedstrijd begint. De scheidsrechter kiest de doelpuntenmakers en kaarten dan uit die lijst. Niet verplicht.</p>
       </div>
       <Melding zoek={zoek} />
-      {lijst.length === 0 && <p className="rounded-xl border border-lijn bg-white p-4 text-leisteen">Er staan geen wedstrijden meer gepland.</p>}
-      <ul className="flex flex-col gap-2">
-        {lijst.map((w) => {
-          const thuis = w.thuis_team_id === team.id;
-          const tegen = naam.get((thuis ? w.uit_team_id : w.thuis_team_id) ?? "") ?? "Nog onbekend";
-          const n = aantal.get(w.id) ?? 0;
-          return (
-            <li key={w.id}>
-              <Link href={`/${org}/aanvoerder/${w.id}`} className="flex min-h-16 items-center gap-3 rounded-2xl border border-lijn bg-white p-3 active:bg-zaal">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs text-leisteen">
-                    {[datumKop(w.datum!), w.starttijd?.slice(0, 5), eerste(w.veld)?.naam, eerste(eerste(w.fase)?.onderdeel)?.naam].filter(Boolean).join(" · ")}
-                  </span>
-                  <span className="block truncate font-semibold">
-                    {thuis ? "Thuis" : "Uit"} tegen {tegen}
-                  </span>
-                </span>
-                {n > 0 ? (
-                  <span className="shrink-0 rounded-full bg-kalk-tint px-2.5 py-1 text-xs font-semibold text-nacht">✓ {n} spelers</span>
-                ) : (
-                  <span className="shrink-0 rounded-full bg-zaal px-2.5 py-1 text-xs font-medium text-leisteen">Nog doorgeven</span>
-                )}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      {lijst.length === 0 ? (
+        <p className="rounded-xl border border-lijn bg-white p-4 text-leisteen">Er staan geen wedstrijden meer gepland.</p>
+      ) : (
+        <Paneel titel="Programma">
+          <ul className="divide-y divide-lijn">
+            {lijst.map((w) => {
+              const n = aantal.get(w.id) ?? 0;
+              const pw: PubliekeWedstrijd = {
+                id: w.id,
+                faseId: w.fase_id,
+                pouleId: null,
+                bracketId: null,
+                ronde: null,
+                slot: null,
+                datum: w.datum,
+                starttijd: w.starttijd?.slice(0, 5) ?? null,
+                status: w.status,
+                thuis: w.thuis_team_id,
+                uit: w.uit_team_id,
+                veld: eerste(w.veld)?.naam ?? null,
+                scoreThuis: null,
+                scoreUit: null,
+                strafschoppen: null,
+                winnaarNaar: null,
+                winnaarSlot: null,
+              };
+              return (
+                <WedstrijdRij
+                  key={w.id}
+                  w={pw}
+                  teams={teamMap}
+                  basis={`/${org}`}
+                  href={`/${org}/aanvoerder/${w.id}`}
+                  boven={[kortDatum(w.datum!), pw.starttijd, eerste(eerste(w.fase)?.onderdeel)?.naam, pw.veld].filter(Boolean).join(" · ")}
+                  onder={
+                    w.status !== "gepland" ? (
+                      <span className="rounded-full bg-zaal px-2.5 py-0.5 text-xs font-medium text-leisteen">Begonnen: lijst ligt vast</span>
+                    ) : n > 0 ? (
+                      <span className="rounded-full bg-kalk-tint px-2.5 py-0.5 text-xs font-semibold text-nacht">✓ {n} spelers doorgegeven</span>
+                    ) : (
+                      <span className="rounded-full bg-zaal px-2.5 py-0.5 text-xs font-medium text-leisteen">Spelerslijst nog doorgeven</span>
+                    )
+                  }
+                />
+              );
+            })}
+          </ul>
+        </Paneel>
+      )}
     </div>
   );
 }
+
+const kortDatum = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Amsterdam" });

@@ -110,9 +110,12 @@ describe.skipIf(!heeftDatabase)("triggers", () => {
       );
     });
 
-    it("eist een speler bij een doelpunt", async () => {
+    it("een doelpunt mag zonder speler (onbekende speler) en telt mee; een kaart eist een speler", async () => {
       const w = await nieuweWedstrijd("poule");
-      expect((await event(scheids.client, w.id, "doelpunt", d.team.id)).error?.code).toBe("23514");
+      expect((await event(scheids.client, w.id, "doelpunt", d.team.id)).error).toBeNull();
+      const { data: u } = await serviceClient().from("wedstrijd_uitslag").select("score_thuis").eq("wedstrijd_id", w.id).single();
+      expect(u?.score_thuis).toBe(1);
+      expect((await event(scheids.client, w.id, "geel", d.team.id)).error?.code).toBe("23514");
     });
   });
 

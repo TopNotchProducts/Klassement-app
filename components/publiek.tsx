@@ -98,10 +98,29 @@ export function DagLijst({
  * de status of een label; daaronder thuis · score (of "vs") · uit over de volle breedte. Beide
  * namen links uitgelijnd; ze kappen pas af als ze echt niet passen.
  */
-export function WedstrijdRij({ w, teams, basis, boven }: { w: PubliekeWedstrijd; teams: Map<string, Team>; basis: string; boven?: string }) {
+export function WedstrijdRij({
+  w,
+  teams,
+  basis,
+  boven,
+  href,
+  onder,
+}: {
+  w: PubliekeWedstrijd;
+  teams: Map<string, Pick<Team, "id" | "naam">>;
+  basis: string;
+  boven?: string;
+  /** De hele regel is één link (bijv. naar de spelerslijst); de teamnamen linken dan niet los. */
+  href?: string;
+  /** Extra regel eronder, gecentreerd (bijv. een status). */
+  onder?: ReactNode;
+}) {
   const winnaar =
     w.status === "bevestigd" && w.scoreThuis !== null ? (w.scoreThuis > w.scoreUit! ? w.thuis : w.scoreUit! > w.scoreThuis ? w.uit : w.strafschoppen) : null;
   const team = (id: string | null) => {
+    if (id && href) {
+      return <span className={`truncate ${winnaar === id ? "font-bold text-nacht" : "font-medium"}`}>{teams.get(id)?.naam ?? "?"}</span>;
+    }
     return id ? (
       <Link href={`${basis}/teams/${id}`} className={`flex min-w-0 items-center gap-1 hover:underline ${winnaar === id ? "font-bold text-nacht" : "font-medium"}`}>
         <span className="truncate">{teams.get(id)?.naam ?? "?"}</span>
@@ -120,8 +139,8 @@ export function WedstrijdRij({ w, teams, basis, boven }: { w: PubliekeWedstrijd;
       <span className="px-0.5 text-xs text-leisteen">vs</span>
     );
   const tijd = w.status === "bezig" ? <LivePil /> : boven ? null : <span className="tabular-nums">{w.starttijd ?? "Tijd nog onbekend"}</span>;
-  return (
-    <li className="flex flex-col gap-0.5 py-2 text-sm">
+  const inhoud = (
+    <>
       <span className="flex min-w-0 items-center justify-center gap-1.5 text-xs leading-tight text-leisteen">
         {tijd}
         {boven && <span className="truncate">{boven}</span>}
@@ -134,6 +153,18 @@ export function WedstrijdRij({ w, teams, basis, boven }: { w: PubliekeWedstrijd;
         <span className="flex justify-center">{midden}</span>
         {team(w.uit)}
       </span>
+      {onder && <span className="flex justify-center pt-0.5">{onder}</span>}
+    </>
+  );
+  return (
+    <li className="text-sm">
+      {href ? (
+        <Link href={href} className="-mx-2 flex flex-col gap-0.5 rounded-lg px-2 py-2 hover:bg-zaal active:bg-zaal">
+          {inhoud}
+        </Link>
+      ) : (
+        <div className="flex flex-col gap-0.5 py-2">{inhoud}</div>
+      )}
     </li>
   );
 }

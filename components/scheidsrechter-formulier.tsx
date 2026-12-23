@@ -211,7 +211,7 @@ export function ScheidsrechterFormulier({
                     <span className="block truncate font-semibold">
                       {e.type === "eigen_doelpunt"
                         ? "Eigen doelpunt tegenstander"
-                        : (e.spelerNaam ?? "Speler")}
+                        : (e.spelerNaam ?? "Onbekende speler")}
                     </span>
                   )}
                   <span className="block truncate text-sm text-leisteen">
@@ -444,6 +444,14 @@ export function ScheidsrechterFormulier({
               />
               <button
                 type="button"
+                onClick={() => kiesDoelpunt({ soort: "onbekende_speler" })}
+                className="min-h-12 rounded-xl border-2 border-lijn bg-white px-3 py-2 text-left font-semibold"
+              >
+                Onbekende speler{paneel.ploeg.opLijst.length > 0 ? " (staat niet op de lijst)" : ""}
+                <span className="block text-sm font-normal text-leisteen">Telt mee voor de uitslag, niet voor de topscorers.</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => kiesDoelpunt({ soort: "eigen" })}
                 className="min-h-12 rounded-xl border-2 border-lijn bg-white px-3 text-left font-semibold"
               >
@@ -467,66 +475,28 @@ export function ScheidsrechterFormulier({
   );
 }
 
-/** Spelers om uit te kiezen: eerst de spelerslijst van de aanvoerder (als die er is), de rest van de selectie erachter. */
-function SpelerLijst({
-  ploeg,
-  kies,
-}: {
-  ploeg: Ploeg;
-  kies: (speler: string) => void;
-}) {
-  const [rest, setRest] = useState(false);
-  if (ploeg.spelers.length === 0)
-    return (
-      <p className="text-leisteen">
-        Dit team heeft nog geen spelers in de selectie.
-      </p>
-    );
-  const lijst = ploeg.spelers.filter((s) => ploeg.opLijst.includes(s.id));
-  const overig = lijst.length
-    ? ploeg.spelers.filter((s) => !ploeg.opLijst.includes(s.id))
-    : [];
-  const knop = (s: Ploeg["spelers"][number]) => (
-    <li key={s.id}>
-      <button
-        type="button"
-        onClick={() => kies(s.id)}
-        className="flex min-h-12 w-full items-center gap-3 rounded-xl border-2 border-lijn bg-white px-3 text-left active:bg-zaal"
-      >
-        <span className="w-7 text-right font-kop text-lg font-bold text-leisteen tabular-nums">
-          {s.rugnummer ?? ""}
-        </span>
-        <span className="font-semibold">{s.naam}</span>
-      </button>
-    </li>
-  );
+/**
+ * Spelers om uit te kiezen. Heeft de aanvoerder een spelerslijst doorgegeven, dan alleen die
+ * spelers (de database dwingt dat ook af); anders de hele selectie.
+ */
+function SpelerLijst({ ploeg, kies }: { ploeg: Ploeg; kies: (speler: string) => void }) {
+  const lijst = ploeg.opLijst.length ? ploeg.spelers.filter((s) => ploeg.opLijst.includes(s.id)) : ploeg.spelers;
+  if (lijst.length === 0) return <p className="text-leisteen">Dit team heeft nog geen spelers in de selectie.</p>;
   return (
     <div className="flex flex-col gap-2">
-      {lijst.length > 0 && (
-        <p className="text-sm text-leisteen">Doorgegeven door de aanvoerder:</p>
+      {ploeg.opLijst.length > 0 && (
+        <p className="text-sm text-leisteen">Spelerslijst van de aanvoerder. Staat iemand er niet op, dan kan alleen het bestuur de lijst nog aanpassen.</p>
       )}
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {(lijst.length ? lijst : ploeg.spelers).map(knop)}
+        {lijst.map((s) => (
+          <li key={s.id}>
+            <button type="button" onClick={() => kies(s.id)} className="flex min-h-12 w-full items-center gap-3 rounded-xl border-2 border-lijn bg-white px-3 text-left active:bg-zaal">
+              <span className="w-7 text-right font-kop text-lg font-bold text-leisteen tabular-nums">{s.rugnummer ?? ""}</span>
+              <span className="font-semibold">{s.naam}</span>
+            </button>
+          </li>
+        ))}
       </ul>
-      {overig.length > 0 && (
-        <>
-          <button
-            type="button"
-            aria-expanded={rest}
-            onClick={() => setRest(!rest)}
-            className="min-h-11 self-start text-left font-medium text-kalk-donker underline"
-          >
-            {rest
-              ? "Andere spelers verbergen"
-              : `Andere spelers uit de selectie (${overig.length})`}
-          </button>
-          {rest && (
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {overig.map(knop)}
-            </ul>
-          )}
-        </>
-      )}
     </div>
   );
 }

@@ -23,14 +23,15 @@ export default async function Spelerslijst({ params, searchParams }: PageProps<"
     .eq("organisatie_id", a.organisatie.id)
     .maybeSingle();
   if (!w || (w.thuis_team_id !== team.id && w.uit_team_id !== team.id)) notFound();
-  const tegenId = w.thuis_team_id === team.id ? w.uit_team_id : w.thuis_team_id;
-  const [spelers, { data: lijst }, { data: tegen }] = await Promise.all([
+  const teamIds = [w.thuis_team_id, w.uit_team_id].filter((x): x is string => !!x);
+  const [spelers, { data: lijst }, { data: namen }] = await Promise.all([
     selectieVan(a),
     a.db.from("spelerslijst").select("speler_id").eq("wedstrijd_id", w.id).eq("team_id", team.id),
-    tegenId ? a.db.from("team").select("naam").eq("id", tegenId).maybeSingle() : Promise.resolve({ data: null }),
+    a.db.from("team").select("id, naam").in("id", teamIds),
   ]);
+  const naam = (id: string | null) => (namen ?? []).find((t) => t.id === id)?.naam ?? "Nog onbekend";
   const op = new Set((lijst ?? []).map((r) => r.speler_id));
-  const vast = !["gepland", "bezig"].includes(w.status);
+  const vast = w.status !== "gepland";
 
   return (
     <div className="flex flex-col gap-4">
@@ -40,8 +41,9 @@ export default async function Spelerslijst({ params, searchParams }: PageProps<"
       <div>
         <p className="text-sm text-leisteen">{[w.datum ? datumKop(w.datum) : null, w.starttijd?.slice(0, 5), eerste(w.veld)?.naam].filter(Boolean).join(" · ")}</p>
         <h1 className="text-2xl leading-tight text-nacht">
-          {w.thuis_team_id === team.id ? "Thuis" : "Uit"} tegen {tegen?.naam ?? "nog onbekend"}
+          {naam(w.thuis_team_id)} – {naam(w.uit_team_id)}
         </h1>
+        <p className="text-leisteen">Wie doet er mee bij {team.naam}?</p>
       </div>
       <Melding zoek={zoek} />
       {spelers.length === 0 ? (
@@ -62,7 +64,9 @@ export default async function Spelerslijst({ params, searchParams }: PageProps<"
             Spelerslijst opslaan
           </button>
           <p className="text-center text-sm text-leisteen">
-            {vast ? "Deze wedstrijd is gespeeld of gaat niet door: de lijst ligt vast." : "Je kunt de lijst tot de wedstrijd is bevestigd nog aanpassen. Alleen het bestuur en de scheidsrechter zien hem."}
+            {vast
+              ? "De wedstrijd is begonnen (of gaat niet door): de lijst ligt vast. Alleen het bestuur kan hem nog aanpassen."
+              : "Je kunt de lijst aanpassen tot de wedstrijd begint. De scheidsrechter kan alleen spelers van de lijst kiezen. Alleen het bestuur en de scheidsrechter zien hem."}
           </p>
         </form>
       )}

@@ -339,6 +339,36 @@ describe.skipIf(!heeftDatabase)("isolatie tussen organisaties", () => {
       expect(vreemd?.code).toBe("42501");
     });
 
+    it("met een spelerslijst gaan doelpunten en kaarten alleen naar spelers op de lijst; een doelpunt zonder speler mag", async () => {
+      // Een tweede speler van de thuisploeg die niet op de lijst staat (Jan wel).
+      const { data: piet } = await svc.from("speler").insert({ organisatie_id: orgA, naam: "Piet" }).select("id").single();
+      await svc.from("selectie").insert({ organisatie_id: orgA, seizoen_id: dataA.seizoen.id, team_id: dataA.team.id, speler_id: piet!.id });
+      const basis = { organisatie_id: orgA, wedstrijd_id: dataA.wedstrijd.id, team_id: dataA.team.id };
+      const { error: kaart } = await scheidsA.client.from("wedstrijd_event").insert({ ...basis, type: "geel", speler_id: piet!.id });
+      expect(kaart?.message).toMatch(/niet op de spelerslijst/);
+      const { error: jan } = await scheidsA.client.from("wedstrijd_event").insert({ ...basis, type: "geel", speler_id: dataA.speler.id }).select("id");
+      expect(jan).toBeNull();
+      const { data: onbekend, error: zonder } = await scheidsA.client.from("wedstrijd_event").insert({ ...basis, type: "doelpunt", speler_id: null }).select("id").single();
+      expect(zonder).toBeNull();
+      const { error: kaartZonder } = await scheidsA.client.from("wedstrijd_event").insert({ ...basis, type: "rood", speler_id: null });
+      expect(kaartZonder?.code).toBe("23514");
+      await svc.from("wedstrijd_event").delete().eq("id", onbekend!.id);
+    });
+
+    it("na de start past alleen de beheerder de spelerslijst nog aan", async () => {
+      await svc.from("wedstrijd").update({ status: "bezig" }).eq("id", dataA.wedstrijd.id);
+      try {
+        const { error } = await aanvoerderA.client
+          .from("spelerslijst")
+          .insert({ organisatie_id: orgA, wedstrijd_id: dataA.wedstrijd.id, team_id: dataA.team.id, speler_id: dataA.speler.id });
+        expect(error?.message).toMatch(/tot de start/);
+        const { error: weg } = await aanvoerderA.client.from("spelerslijst").delete().eq("id", dataA.spelerslijst.id);
+        expect(weg?.message).toMatch(/tot de start/);
+      } finally {
+        await svc.from("wedstrijd").update({ status: "gepland" }).eq("id", dataA.wedstrijd.id);
+      }
+    });
+
     it("een speler die niet in de selectie zit, kan niet op de spelerslijst", async () => {
       const { error } = await beheerderA.client
         .from("spelerslijst")
